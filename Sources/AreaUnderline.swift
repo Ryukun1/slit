@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Where the squiggle under one line sits, how big it is, and its shape.
 ///
-/// Everything scales with the line's height, which follows the font size, so
-/// small print gets a fine squiggle and headings a bolder one. The squiggle
-/// also shrinks to fit the gap above the next line, so it never runs over text.
+/// The squiggle is the same size under any text, so it reads as one mark
+/// whatever the font. It only shrinks to fit the gap above the next line,
+/// so it never runs over text.
 enum AreaUnderline {
     /// One line's squiggle: its frame and the stroke drawn in it.
     struct Band: Equatable {
@@ -17,23 +17,18 @@ enum AreaUnderline {
         var amplitude: CGFloat { max(0, (rect.height - thickness) / 2) }
     }
 
-    /// Sizes as a fraction of the line's height, with limits so tiny or huge
-    /// text still gets a readable squiggle.
-    private enum Scale {
-        static let gap = (fraction: 0.08, min: 1.0, max: 4.0)
-        static let thickness = (fraction: 0.075, min: 1.0, max: 3.0)
-        static let amplitude = (fraction: 0.065, min: 0.75, max: 3.0)
-        static let wavelength = (fraction: 0.55, min: 6.0, max: 26.0)
+    private enum Size {
+        /// Space between the bottom of the text and the top of the wave.
+        static let gap: CGFloat = 1.5
+        static let thickness: CGFloat = 1.5
+        /// How far the wave rises above and dips below its centre line.
+        static let amplitude: CGFloat = 1.25
+        /// Length of one full up-and-down of the wave.
+        static let wavelength: CGFloat = 10
         /// Space always left between the squiggle and the line below.
         static let clearance: CGFloat = 1
         /// The thinnest stroke still worth drawing when squeezed.
         static let minThickness: CGFloat = 0.6
-    }
-
-    private static func scaled(
-        _ height: CGFloat, _ scale: (fraction: Double, min: Double, max: Double)
-    ) -> CGFloat {
-        CGFloat(min(scale.max, max(scale.min, Double(height) * scale.fraction)))
     }
 
     /// The squiggle's band under `line`, ignoring any neighbours.
@@ -41,23 +36,22 @@ enum AreaUnderline {
         band(under: line).rect
     }
 
-    /// The squiggle under `line`, sized to its text and squeezed if needed so
+    /// The squiggle under `line`, squeezed if needed so
     /// it stays above the nearest line below it in `others`.
     static func band(under line: CGRect, avoiding others: [CGRect] = []) -> Band {
-        let height = line.height
-        var gap = scaled(height, Scale.gap)
-        var thickness = scaled(height, Scale.thickness)
-        var amplitude = scaled(height, Scale.amplitude)
-        let wavelength = scaled(height, Scale.wavelength)
+        var gap = Size.gap
+        var thickness = Size.thickness
+        var amplitude = Size.amplitude
+        let wavelength = Size.wavelength
 
         if let room = room(below: line, among: others) {
             let needed = gap + thickness + amplitude * 2
-            let usable = max(0, room - Scale.clearance)
+            let usable = max(0, room - Size.clearance)
             if needed > usable {
                 let factor = usable / needed
                 gap *= factor
                 amplitude *= factor
-                thickness = max(Scale.minThickness, thickness * factor)
+                thickness = max(Size.minThickness, thickness * factor)
                 // A stroke this thin can still overflow a gap this small;
                 // flatten the wave rather than touch the next line.
                 amplitude = min(amplitude, max(0, (usable - gap - thickness) / 2))

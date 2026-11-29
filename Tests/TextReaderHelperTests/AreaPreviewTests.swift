@@ -243,14 +243,15 @@ struct AreaUnderlineTests {
         #expect(AreaUnderline.rect(under: line).height <= 5)
     }
 
-    @Test("Bigger text gets a bigger squiggle", arguments: [(12.0, 24.0), (18.0, 40.0)])
-    func scalesWithText(small: CGFloat, large: CGFloat) {
+    @Test("The squiggle is the same size whatever the font size", arguments: [(12.0, 24.0), (18.0, 40.0)])
+    func sameSizeForAnyText(small: CGFloat, large: CGFloat) {
         let a = AreaUnderline.band(under: CGRect(x: 0, y: 0, width: 300, height: small))
         let b = AreaUnderline.band(under: CGRect(x: 0, y: 0, width: 300, height: large))
 
-        #expect(b.rect.height > a.rect.height)
-        #expect(b.thickness > a.thickness)
-        #expect(b.wavelength > a.wavelength)
+        #expect(b.rect.height == a.rect.height)
+        #expect(b.thickness == a.thickness)
+        #expect(b.wavelength == a.wavelength)
+        #expect(b.rect.minY - large == a.rect.minY - small)
     }
 
     @Test("It never reaches the line below, even when lines are tight")
