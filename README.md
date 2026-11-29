@@ -114,10 +114,10 @@ OpenDyslexic, colors) are in Slit's Settings from the menu-bar icon.
   the app once, as in [Download](#download-no-xcode-needed).
 - **Built from source:** `git pull`, then `./build_app.sh --install`.
 
-Slit isn't signed with an Apple Developer ID yet, so macOS treats each new
-version as a new app and drops its permissions. After updating, switch Slit
-off and on again under Screen Recording and Accessibility (or remove it from
-those lists and re-add it).
+From 1.4 on, releases are signed with Slit's own certificate, so Screen
+Recording and Accessibility stay granted across updates. Updating from 1.3 or
+earlier asks for both one last time; Slit clears its old entries first, so the
+normal prompts appear.
 
 ## Troubleshooting
 
@@ -134,7 +134,7 @@ those lists and re-add it).
   university or company ones) block GitHub's download server. Don't click
   through; download on another network, such as a phone hotspot.
 - **Slit stopped working after an update**: switch it off and on again under
-  Screen Recording and Accessibility.
+  Screen Recording and Accessibility. From 1.4 on this shouldn't be needed.
 
 ## Development
 
@@ -158,7 +158,9 @@ git push origin v1.2
 
 `.github/workflows/release.yml` then builds and tests it, signs the DMG with
 the Sparkle update key (the `SPARKLE_ED_PRIVATE_KEY` repository secret; the
-maintainer's copy is in the login keychain), publishes the GitHub Release and
+maintainer's copy is in the login keychain) and signs the app with Slit's
+code-signing certificate (the `SLIT_SIGNING_P12` and
+`SLIT_SIGNING_P12_PASSWORD` secrets), publishes the GitHub Release and
 adds the version to [`appcast.xml`](appcast.xml), the feed **Check for
 Updates…** reads.
 

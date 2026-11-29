@@ -1,8 +1,9 @@
 # Builds Slit on a GitHub-hosted Mac (which has Xcode), runs the tests and
 # packages the DMG. The DMG is attached to each run as a downloadable artifact.
 #
-# The build is ad-hoc signed (no Developer ID), exactly like a local
-# ./build_app.sh --dmg without a certificate.
+# The build is signed with Slit's own certificate (a GitHub secret) when it
+# is available, and ad-hoc otherwise. It has no Developer ID, so it is not
+# notarized.
 name: Build
 
 on:
@@ -36,22 +37,19 @@ jobs:
       - name: Run tests
         run: swift test
 
+      - name: Import the Slit signing certificate
+        env:
+          SLIT_SIGNING_P12: ${{ secrets.SLIT_SIGNING_P12 }}
+          SLIT_SIGNING_P12_PASSWORD: ${{ secrets.SLIT_SIGNING_P12_PASSWORD }}
+        run: .github/scripts/import_signing_cert.sh
+
       - name: Build app and DMG
         run: ./build_app.sh --dmg
 
-      - name: Check the signature can load Sparkle
-        # GitHub's Macs load the framework even when a user's Mac refuses to,
-        # so check the cause directly: an ad-hoc build must not use the
-        # hardened runtime (see build_app.sh). This is what broke v1.1.
-        run: |
-          for code in Slit.app Slit.app/Contents/Frameworks/Sparkle.framework; do
-            info=$(codesign -dv "$code" 2>&1)
-            echo "$code: $(echo "$info" | grep -E '^CodeDirectory')"
-            if echo "$info" | grep -q 'Signature=adhoc' && echo "$info" | grep -q 'flags=.*runtime'; then
-              echo "::error::$code is ad-hoc signed with the hardened runtime; it will crash at launch"
-              exit 1
-            fi
-          done
+      - name: Check the signature
+        # Hardened runtime off without a Team ID (it broke v1.1), and the
+        # certificate that keeps permissions across updates.
+        run: .github/scripts/check_signature.sh
 
       - name: Launch smoke test
         # Catches an app that cannot even start, e.g. Sparkle.framework failing
