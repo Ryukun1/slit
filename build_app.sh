@@ -174,6 +174,15 @@ if [ -d "$RESOURCE_BUNDLE" ]; then
     cp -R "$RESOURCE_BUNDLE" "$APP_BUNDLE/Contents/Resources/"
 fi
 
+# The app icon Finder, the Dock and macOS's dialogs show. Generated from
+# Sources/LogoView.swift by scripts/make_app_icon.sh.
+APP_ICON="Resources/AppIcon.icns"
+if [ ! -f "$APP_ICON" ]; then
+    echo "❌ $APP_ICON is missing; run ./scripts/make_app_icon.sh"
+    exit 1
+fi
+cp "$APP_ICON" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+
 # --- Sparkle (the updater) ---------------------------------------------------
 # Embedded in Contents/Frameworks (the binary's rpath points there) and signed
 # inside-out with the same identity as the app. Copied and signed again only
@@ -207,6 +216,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>$BIN_NAME</string>
     <key>CFBundleIdentifier</key>
