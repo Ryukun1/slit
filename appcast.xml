@@ -7,6 +7,16 @@
     <language>en</language>
     <!-- Releases, newest first. Added by the release workflow. -->
     <item>
+      <title>Version 1.5.2</title>
+      <pubDate>Sun, 29 Nov 2026 15:19:18 GMT</pubDate>
+      <sparkle:version>32</sparkle:version>
+      <sparkle:shortVersionString>1.5.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/Ryukun1/slit/releases/tag/v1.5.2</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>Slit 1.5.2. <a href="https://github.com/Ryukun1/slit/releases/tag/v1.5.2">What's new</a></p>]]></description>
+      <enclosure url="https://github.com/Ryukun1/slit/releases/download/v1.5.2/slit.dmg" type="application/octet-stream" sparkle:edSignature="LNqjFfEtYfZcHnoofxk+FQ7GeunVJcvUgP3kY35sWa3J3IK0tG6b4JN+mxB7awSs6TrpzxtKshzfVABmyYrjDQ==" length="1959931"/>
+    </item>
+    <item>
       <title>Version 1.5.1</title>
       <pubDate>Sun, 29 Nov 2026 14:37:19 GMT</pubDate>
       <sparkle:version>29</sparkle:version>
