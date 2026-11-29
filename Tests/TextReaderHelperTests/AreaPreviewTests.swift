@@ -242,42 +242,70 @@ struct AreaUnderlineTests {
     func isLow() {
         #expect(AreaUnderline.rect(under: line).height <= 5)
     }
+
+    @Test("Bigger text gets a bigger squiggle", arguments: [(12.0, 24.0), (18.0, 40.0)])
+    func scalesWithText(small: CGFloat, large: CGFloat) {
+        let a = AreaUnderline.band(under: CGRect(x: 0, y: 0, width: 300, height: small))
+        let b = AreaUnderline.band(under: CGRect(x: 0, y: 0, width: 300, height: large))
+
+        #expect(b.rect.height > a.rect.height)
+        #expect(b.thickness > a.thickness)
+        #expect(b.wavelength > a.wavelength)
+    }
+
+    @Test("It never reaches the line below, even when lines are tight")
+    func staysClearOfNextLine() {
+        let next = CGRect(x: 100, y: line.maxY + 2.5, width: 380, height: 18)
+        let band = AreaUnderline.band(under: line, avoiding: [line, next])
+
+        #expect(band.rect.minY >= line.maxY)
+        #expect(band.rect.maxY <= next.minY)
+        #expect(band.thickness > 0)
+    }
+
+    @Test("A line below in another column does not squeeze it")
+    func ignoresOtherColumns() {
+        let elsewhere = CGRect(x: 600, y: line.maxY + 1, width: 200, height: 18)
+
+        #expect(AreaUnderline.band(under: line, avoiding: [elsewhere])
+            == AreaUnderline.band(under: line))
+    }
 }
 
 /// The squiggle drawn inside an underline's band.
 struct AreaSquiggleTests {
-    private let band = AreaUnderline.rect(under: CGRect(x: 100, y: 200, width: 380, height: 18))
+    private let band = AreaUnderline.band(under: CGRect(x: 100, y: 200, width: 380, height: 18))
 
     @Test("The squiggle starts at the left of the line and ends at the right")
     func spansTheBand() throws {
-        let path = AreaUnderline.squiggle(in: band)
+        let path = AreaUnderline.squiggle(in: band.rect, band: band)
         let end = try #require(path.currentPoint)
 
-        #expect(abs(path.boundingRect.minX - band.minX) < 0.01)
-        #expect(abs(end.x - band.maxX) < 0.01)
+        #expect(abs(path.boundingRect.minX - band.rect.minX) < 0.01)
+        #expect(abs(end.x - band.rect.maxX) < 0.01)
     }
 
     @Test("The stroke stays inside the band")
     func staysInsideTheBand() {
-        let wave = AreaUnderline.squiggle(in: band).boundingRect
-        let halfStroke = AreaUnderline.thickness / 2
+        let wave = AreaUnderline.squiggle(in: band.rect, band: band).boundingRect
+        let halfStroke = band.thickness / 2
 
-        #expect(wave.minY >= band.minY + halfStroke - 0.01)
-        #expect(wave.maxY <= band.maxY - halfStroke + 0.01)
+        #expect(wave.minY >= band.rect.minY + halfStroke - 0.01)
+        #expect(wave.maxY <= band.rect.maxY - halfStroke + 0.01)
     }
 
     @Test("It actually waves: it rises and falls across the line")
     func waves() {
-        let wave = AreaUnderline.squiggle(in: band).boundingRect
+        let wave = AreaUnderline.squiggle(in: band.rect, band: band).boundingRect
 
-        #expect(wave.height >= AreaUnderline.amplitude * 1.5)
+        #expect(wave.height >= band.amplitude * 1.5)
     }
 
     @Test("A very short line still gets a whole wave, ending at its right edge", arguments: [1.0, 3.0, 7.0])
     func shortLine(width: CGFloat) throws {
-        let short = AreaUnderline.rect(under: CGRect(x: 10, y: 10, width: width, height: 12))
-        let end = try #require(AreaUnderline.squiggle(in: short).currentPoint)
+        let short = AreaUnderline.band(under: CGRect(x: 10, y: 10, width: width, height: 12))
+        let end = try #require(AreaUnderline.squiggle(in: short.rect, band: short).currentPoint)
 
-        #expect(abs(end.x - short.maxX) < 0.01)
+        #expect(abs(end.x - short.rect.maxX) < 0.01)
     }
 }

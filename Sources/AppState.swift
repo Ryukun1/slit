@@ -295,6 +295,10 @@ final class AppState: ObservableObject {
     /// screen coordinates. Empty when there is no drag or it covers nothing.
     @Published private(set) var areaPreviewLineRects: [CGRect] = []
 
+    /// Every line found on the page during the drag, in screen coordinates,
+    /// so the squiggles can stay clear of the text around them.
+    @Published private(set) var areaPreviewPageLineRects: [CGRect] = []
+
     /// The region those lines span: what the reading panel would frame.
     var areaPreviewRect: CGRect? {
         guard let first = areaPreviewLineRects.first else { return nil }
@@ -304,6 +308,8 @@ final class AppState: ObservableObject {
     /// Take freshly detected lines and mark those the drag covers.
     func showAreaPreview(lines: [TextLine]) {
         areaPreviewLines = lines
+        let rects = lines.map(\.rect)
+        if rects != areaPreviewPageLineRects { areaPreviewPageLineRects = rects }
         updateAreaPreview()
     }
 
@@ -317,6 +323,7 @@ final class AppState: ObservableObject {
     func clearAreaPreview() {
         areaPreviewLines = []
         if !areaPreviewLineRects.isEmpty { areaPreviewLineRects = [] }
+        if !areaPreviewPageLineRects.isEmpty { areaPreviewPageLineRects = [] }
     }
 
     /// Mirrors what releasing the drag does: the lines inside it.

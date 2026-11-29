@@ -1,65 +1,27 @@
 import SwiftUI
 
-/// Where the mark under one line sits, and its squiggly shape.
-enum AreaUnderline {
-    /// Space between the bottom of the text and the top of the wave.
-    static let gap: CGFloat = 1.5
-    static let thickness: CGFloat = 1.5
-    /// How far the wave rises above and dips below its centre line.
-    static let amplitude: CGFloat = 1.25
-    /// Length of one full up-and-down of the wave.
-    static let wavelength: CGFloat = 10
-
-    /// The band the squiggle is drawn in: as wide as the text, just below it,
-    /// and tall enough for the wave plus its stroke.
-    static func rect(under line: CGRect) -> CGRect {
-        CGRect(
-            x: line.minX, y: line.maxY + gap,
-            width: line.width, height: amplitude * 2 + thickness
-        )
-    }
-
-    /// A wave across `band`, from its left edge to its right edge.
-    ///
-    /// The number of half-waves is rounded so the wave always ends exactly at
-    /// the right edge, and is at least two so even a tiny line rises and falls.
-    static func squiggle(in band: CGRect) -> Path {
-        let halfWaves = max(2, Int((band.width / (wavelength / 2)).rounded()))
-        let step = band.width / CGFloat(halfWaves)
-        // A quadratic curve peaks halfway to its control point, so the control
-        // sits at twice the amplitude.
-        let reach = amplitude * 2
-
-        return Path { path in
-            path.move(to: CGPoint(x: band.minX, y: band.midY))
-            for index in 0..<halfWaves {
-                let startX = band.minX + CGFloat(index) * step
-                let direction: CGFloat = index.isMultiple(of: 2) ? -1 : 1
-                path.addQuadCurve(
-                    to: CGPoint(x: startX + step, y: band.midY),
-                    control: CGPoint(x: startX + step / 2, y: band.midY + direction * reach)
-                )
-            }
-        }
-    }
-}
-
 /// Underlines the lines an Option-drag would select, as the drag moves.
 ///
 /// A thin squiggle under each line shows exactly which text would be taken
 /// without boxing it in or tinting it: the dragged rectangle is only a
 /// gesture, and what gets selected is the lines whose centre it covers.
 ///
-/// Squiggles draw in one line after another from the top, left to right,
-/// and undraw from the bottom line up, right to left, on soft ease-in-out
-/// curves. `UnderlineSequence` decides the order and delays.
+/// Squiggles are drawn like one pen stroke: line by line from the top, each
+/// starting when the one above has finished, and undrawn from the bottom up.
+/// `UnderlineSequence` plans the order and timing; `AreaUnderline` sizes each
+/// squiggle to its text and keeps it clear of the line below.
 struct AreaUnderlines: View {
     /// The lines' frames in the overlay's coordinates.
     let lines: [CGRect]
+    /// Every line on the page, so a squiggle can stay out of the one below.
+    var pageLines: [CGRect] = []
     var color: Color = .gray
 
     /// Every squiggle on screen, including ones still undrawing.
     @State private var entries: [UnderlineEntry] = []
+    /// When the pen finishes what it has been asked to draw, and to undraw.
+    @State private var drawPenFree = Date.distantPast
+    @State private var undrawPenFree = Date.distantPast
 
     var body: some View {
         ZStack {
@@ -75,27 +37,43 @@ struct AreaUnderlines: View {
     }
 
     private func update(to newLines: [CGRect]) {
-        let bands = newLines.map(AreaUnderline.rect(under:))
-        let shown = entries.filter(\.visible).map(\.band)
-        let plan = UnderlineSequence.plan(from: shown, to: bands)
-        let bandsByKey = Dictionary(bands.map { (UnderlineSequence.key($0), $0) },
-                                    uniquingKeysWith: { first, _ in first })
+        let now = Date()
+        let bands = newLines.map { AreaUnderline.band(under: $0, avoiding: pageLines) }
+        let shown = entries.filter(\.visible).map(\.band.rect)
+        let plan = UnderlineSequence.plan(
+            from: shown, to: bands.map(\.rect),
+            drawStart: newLines.isEmpty ? 0 : drawPenFree.timeIntervalSince(now),
+            undrawStart: undrawPenFree.timeIntervalSince(now)
+        )
+        let bandsByKey = Dictionary(
+            bands.map { (UnderlineSequence.key($0.rect), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         var next = entries
         for step in plan.undraws {
             if let index = next.firstIndex(where: { $0.id == step.key }) {
-                next[index] = next[index].with(visible: false, delay: step.delay)
+                next[index] = next[index].with(visible: false, step: step)
             }
         }
         for step in plan.draws {
             if let index = next.firstIndex(where: { $0.id == step.key }) {
                 // Caught while undrawing: draw it back from where it is.
-                next[index] = next[index].with(visible: true, delay: step.delay)
+                next[index] = next[index].with(visible: true, step: step)
             } else if let band = bandsByKey[step.key] {
-                next.append(UnderlineEntry(band: band, visible: true, delay: step.delay))
+                next.append(UnderlineEntry(band: band, visible: true, step: step))
             }
         }
         entries = next
+
+        if let last = plan.draws.last {
+            drawPenFree = now.addingTimeInterval(last.delay + last.duration)
+        } else if newLines.isEmpty {
+            drawPenFree = .distantPast
+        }
+        if let last = plan.undraws.last {
+            undrawPenFree = now.addingTimeInterval(last.delay + last.duration)
+        }
     }
 
     /// Drop a squiggle once it has fully undrawn, unless the drag came back
@@ -105,18 +83,17 @@ struct AreaUnderlines: View {
     }
 }
 
-/// One squiggle's place in the sequence.
+/// One squiggle and its turn in the sequence.
 private struct UnderlineEntry: Identifiable, Equatable {
-    let band: CGRect
+    let band: AreaUnderline.Band
     /// Whether it should be drawn in (true) or out (false).
     let visible: Bool
-    /// How long it waits for the lines before it to start.
-    let delay: Double
+    let step: UnderlineSequence.Step
 
-    var id: String { UnderlineSequence.key(band) }
+    var id: String { UnderlineSequence.key(band.rect) }
 
-    func with(visible: Bool, delay: Double) -> UnderlineEntry {
-        UnderlineEntry(band: band, visible: visible, delay: delay)
+    func with(visible: Bool, step: UnderlineSequence.Step) -> UnderlineEntry {
+        UnderlineEntry(band: band, visible: visible, step: step)
     }
 }
 
@@ -129,49 +106,58 @@ private struct UnderlineStroke: View {
     @State private var progress: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Style {
-        static let opacity = 0.85
-        /// Slow start, slow finish: the pen eases onto and off the line.
-        static let draw = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.6)
-        static let undraw = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.4)
-        static let fade = Animation.easeInOut(duration: 0.2)
-    }
+    private static let opacity = 0.85
+    private static let fade = Animation.easeInOut(duration: 0.2)
 
     var body: some View {
-        SquiggleShape()
+        SquiggleShape(band: entry.band)
             .trim(from: 0, to: reduceMotion ? 1 : progress)
             .stroke(
-                color.opacity(Style.opacity),
+                color.opacity(Self.opacity),
                 style: StrokeStyle(
-                    lineWidth: AreaUnderline.thickness,
+                    lineWidth: entry.band.thickness,
                     lineCap: .round, lineJoin: .round
                 )
             )
             .opacity(reduceMotion ? Double(progress) : 1)
-            .frame(width: entry.band.width, height: entry.band.height)
-            .position(x: entry.band.midX, y: entry.band.midY)
-            .onAppear { animate(to: entry.visible, after: entry.delay) }
+            .frame(width: entry.band.rect.width, height: entry.band.rect.height)
+            .position(x: entry.band.rect.midX, y: entry.band.rect.midY)
+            .onAppear { animate(to: entry.visible, step: entry.step) }
             .onChange(of: entry) { old, new in
                 guard old.visible != new.visible else { return }
-                animate(to: new.visible, after: new.delay)
+                animate(to: new.visible, step: new.step)
             }
     }
 
-    private func animate(to visible: Bool, after delay: Double) {
+    private func animate(to visible: Bool, step: UnderlineSequence.Step) {
         let animation = reduceMotion
-            ? Style.fade
-            : (visible ? Style.draw : Style.undraw).delay(delay)
+            ? Self.fade
+            : Self.animation(step.curve, duration: step.duration).delay(step.delay)
         withAnimation(animation, completionCriteria: .logicallyComplete) {
             progress = visible ? 1 : 0
         } completion: {
             if !visible { onUndrawn() }
         }
     }
+
+    /// The curves keep the pen's speed continuous from line to line: the
+    /// eased ends are quadratic, reaching or leaving exactly twice their
+    /// average speed, which is the speed of the lines in between.
+    private static func animation(_ curve: UnderlineSequence.Curve, duration: Double) -> Animation {
+        switch curve {
+        case .easeInOut: .timingCurve(0.65, 0, 0.35, 1, duration: duration)
+        case .easeIn: .timingCurve(1.0 / 3, 0, 2.0 / 3, 1.0 / 3, duration: duration)
+        case .linear: .linear(duration: duration)
+        case .easeOut: .timingCurve(1.0 / 3, 2.0 / 3, 2.0 / 3, 1, duration: duration)
+        }
+    }
 }
 
 /// The squiggle filling whatever frame it is given.
 private struct SquiggleShape: Shape {
+    let band: AreaUnderline.Band
+
     func path(in rect: CGRect) -> Path {
-        AreaUnderline.squiggle(in: rect)
+        AreaUnderline.squiggle(in: rect, band: band)
     }
 }
