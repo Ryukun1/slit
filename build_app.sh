@@ -58,6 +58,11 @@ done
 #      with no right-click→Open escape hatch.
 #   3. ad-hoc — grant survives only while the binary's hash is unchanged.
 #
+# Releases use a fourth kind: Slit's own self-signed "Slit Code Signing"
+# certificate, passed in by CI as SIGN_IDENTITY with SIGN_SELF_SIGNED=true
+# (see .github/scripts/import_signing_cert.sh). It isn't trusted by Gatekeeper,
+# but macOS keys permissions to it, so grants survive updates.
+#
 # Override with: SIGN_IDENTITY="..."
 find_identity() {
     security find-identity -v -p codesigning 2>/dev/null \
@@ -276,7 +281,9 @@ fi
 # at launch ("Library not loaded: …Sparkle … different Team IDs"). That broke
 # v1.1. The runtime is only required for notarization, which ad-hoc builds
 # can't get anyway.
-if [ "$SIGN_IDENTITY" = "-" ]; then
+# Slit's own self-signed certificate (SIGN_SELF_SIGNED=true) has no team
+# either, so it gets the same treatment.
+if [ "$SIGN_IDENTITY" = "-" ] || [ "${SIGN_SELF_SIGNED:-false}" = true ]; then
     RUNTIME_OPTIONS=()
 else
     RUNTIME_OPTIONS=(--options runtime)
@@ -368,7 +375,7 @@ if [ "$INSTALL" = true ]; then
         echo "⚠️  Ad-hoc signed — grant won't survive code changes. Get an Apple"
         echo "    Development cert (free in Xcode) for permanent persistence."
     else
-        echo "🔒 Cert-signed (Team $SIGN_IDENTITY) — grant Accessibility ONCE and"
+        echo "🔒 Cert-signed ($SIGN_IDENTITY) — grant Accessibility ONCE and"
         echo "    every future rebuild keeps it (same path + stable signature)."
     fi
 else
