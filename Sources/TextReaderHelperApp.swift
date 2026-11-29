@@ -67,8 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Nothing works without both permissions, so say so up front, in a
         // window that explains each one and updates by itself.
+        // After an update, first clear the entries macOS kept for the old
+        // build, so the requests below prompt instead of silently failing.
         if !Permissions.shared.allGranted {
-            PermissionsWindowController.shared.show()
+            Task { @MainActor in
+                await Permissions.shared.clearStaleEntriesAfterUpdate()
+                if !Permissions.shared.allGranted {
+                    PermissionsWindowController.shared.show()
+                }
+            }
         }
 
         // The overlay window is on screen only while it has something to

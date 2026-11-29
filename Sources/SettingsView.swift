@@ -175,6 +175,11 @@ struct SettingsView: View {
         section(title: "Selection") {
             toggleRow("Drag to select area", binding: $settings.dragSelectEnabled)
 
+            if settings.dragSelectEnabled {
+                squiggleSwatches
+                    .padding(.leading, Self.childIndent)
+            }
+
             toggleRow("Preview paragraph while holding ⌘", binding: $settings.hoverPreviewEnabled)
 
             SlitSlider(label: "Paragraph size",
@@ -346,13 +351,41 @@ struct SettingsView: View {
         ("Green",  Color(red: 0.4, green: 0.85, blue: 0.55)),
     ]
 
+    private static let squigglePresets: [(name: String, color: Color)] = [
+        ("Grey",   Color(red: 0.55, green: 0.55, blue: 0.55)),
+        ("Red",    Color(red: 1.0, green: 0.3, blue: 0.3)),
+        ("Amber",  Color(red: 0.95, green: 0.7, blue: 0.2)),
+        ("Blue",   Color(red: 0.3, green: 0.55, blue: 1.0)),
+        ("Green",  Color(red: 0.3, green: 0.75, blue: 0.45)),
+        ("Purple", Color(red: 0.65, green: 0.45, blue: 1.0)),
+    ]
+
     private var highlightSwatches: some View {
+        swatchRow(Self.highlightPresets, current: settings.highlightColor,
+                  pick: settings.setHighlightColor)
+    }
+
+    private var squiggleSwatches: some View {
+        swatchRow(Self.squigglePresets, current: settings.squiggleColor,
+                  pick: settings.setSquiggleColor, label: "Underline")
+    }
+
+    private func swatchRow(_ presets: [(name: String, color: Color)],
+                           current: Color,
+                           pick: @escaping (Color) -> Void,
+                           label: String? = nil) -> some View {
         HStack(spacing: 10) {
-            ForEach(Self.highlightPresets.indices, id: \.self) { i in
-                let preset = Self.highlightPresets[i]
-                let selected = colorsApproxEqual(preset.color, settings.highlightColor)
+            if let label {
+                Text(label)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Self.inkSoft)
+                    .padding(.trailing, 4)
+            }
+            ForEach(presets.indices, id: \.self) { i in
+                let preset = presets[i]
+                let selected = colorsApproxEqual(preset.color, current)
                 Button {
-                    settings.setHighlightColor(preset.color)
+                    pick(preset.color)
                 } label: {
                     Circle()
                         .fill(preset.color)
@@ -367,6 +400,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 .help(preset.name)
+                .accessibilityLabel(label.map { "\($0) \(preset.name)" } ?? preset.name)
             }
             Spacer()
         }

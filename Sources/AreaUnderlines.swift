@@ -49,52 +49,123 @@ enum AreaUnderline {
 /// A thin squiggle under each line shows exactly which text would be taken
 /// without boxing it in or tinting it: the dragged rectangle is only a
 /// gesture, and what gets selected is the lines whose centre it covers.
-/// Each squiggle draws itself from left to right as the drag reaches its line.
+///
+/// Squiggles draw in one line after another from the top, left to right,
+/// and undraw from the bottom line up, right to left, on soft ease-in-out
+/// curves. `UnderlineSequence` decides the order and delays.
 struct AreaUnderlines: View {
     /// The lines' frames in the overlay's coordinates.
     let lines: [CGRect]
+    var color: Color = .gray
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private enum Style {
-        // Red, like a spelling squiggle; the system red adapts to dark pages.
-        static let color = Color(nsColor: .systemRed)
-        static let opacity = 0.9
-        static let animation = Animation.easeOut(duration: 0.14)
-        /// Slow enough to watch the pen move along the line.
-        static let draw = Animation.easeInOut(duration: 0.7)
-    }
+    /// Every squiggle on screen, including ones still undrawing.
+    @State private var entries: [UnderlineEntry] = []
 
     var body: some View {
         ZStack {
-            ForEach(lines.map(AreaUnderline.rect(under:)), id: \.key) { band in
-                SquiggleShape()
-                    .stroke(
-                        Style.color.opacity(Style.opacity),
-                        style: StrokeStyle(
-                            lineWidth: AreaUnderline.thickness,
-                            lineCap: .round, lineJoin: .round
-                        )
-                    )
-                    .frame(width: band.width, height: band.height)
-                    .position(x: band.midX, y: band.midY)
-                    .transition(appearance)
+            ForEach(entries) { entry in
+                UnderlineStroke(entry: entry, color: color) {
+                    finishUndraw(entry.id)
+                }
             }
         }
-        // Lines draw in as the drag reaches them and fade out as it leaves them.
-        .animation(Style.animation, value: lines)
+        .onAppear { update(to: lines) }
+        .onChange(of: lines) { _, newLines in update(to: newLines) }
         .accessibilityHidden(true)
     }
 
-    private var appearance: AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        return .asymmetric(
-            insertion: .modifier(
-                active: DrawReveal(fraction: 0),
-                identity: DrawReveal(fraction: 1)
-            ).animation(Style.draw),
-            removal: .opacity
-        )
+    private func update(to newLines: [CGRect]) {
+        let bands = newLines.map(AreaUnderline.rect(under:))
+        let shown = entries.filter(\.visible).map(\.band)
+        let plan = UnderlineSequence.plan(from: shown, to: bands)
+        let bandsByKey = Dictionary(bands.map { (UnderlineSequence.key($0), $0) },
+                                    uniquingKeysWith: { first, _ in first })
+
+        var next = entries
+        for step in plan.undraws {
+            if let index = next.firstIndex(where: { $0.id == step.key }) {
+                next[index] = next[index].with(visible: false, delay: step.delay)
+            }
+        }
+        for step in plan.draws {
+            if let index = next.firstIndex(where: { $0.id == step.key }) {
+                // Caught while undrawing: draw it back from where it is.
+                next[index] = next[index].with(visible: true, delay: step.delay)
+            } else if let band = bandsByKey[step.key] {
+                next.append(UnderlineEntry(band: band, visible: true, delay: step.delay))
+            }
+        }
+        entries = next
+    }
+
+    /// Drop a squiggle once it has fully undrawn, unless the drag came back
+    /// to its line meanwhile.
+    private func finishUndraw(_ key: String) {
+        entries = entries.filter { $0.id != key || $0.visible }
+    }
+}
+
+/// One squiggle's place in the sequence.
+private struct UnderlineEntry: Identifiable, Equatable {
+    let band: CGRect
+    /// Whether it should be drawn in (true) or out (false).
+    let visible: Bool
+    /// How long it waits for the lines before it to start.
+    let delay: Double
+
+    var id: String { UnderlineSequence.key(band) }
+
+    func with(visible: Bool, delay: Double) -> UnderlineEntry {
+        UnderlineEntry(band: band, visible: visible, delay: delay)
+    }
+}
+
+/// A single squiggle that draws itself in or out when its entry changes.
+private struct UnderlineStroke: View {
+    let entry: UnderlineEntry
+    let color: Color
+    let onUndrawn: () -> Void
+
+    @State private var progress: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Style {
+        static let opacity = 0.85
+        /// Slow start, slow finish: the pen eases onto and off the line.
+        static let draw = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.6)
+        static let undraw = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.4)
+        static let fade = Animation.easeInOut(duration: 0.2)
+    }
+
+    var body: some View {
+        SquiggleShape()
+            .trim(from: 0, to: reduceMotion ? 1 : progress)
+            .stroke(
+                color.opacity(Style.opacity),
+                style: StrokeStyle(
+                    lineWidth: AreaUnderline.thickness,
+                    lineCap: .round, lineJoin: .round
+                )
+            )
+            .opacity(reduceMotion ? Double(progress) : 1)
+            .frame(width: entry.band.width, height: entry.band.height)
+            .position(x: entry.band.midX, y: entry.band.midY)
+            .onAppear { animate(to: entry.visible, after: entry.delay) }
+            .onChange(of: entry) { old, new in
+                guard old.visible != new.visible else { return }
+                animate(to: new.visible, after: new.delay)
+            }
+    }
+
+    private func animate(to visible: Bool, after delay: Double) {
+        let animation = reduceMotion
+            ? Style.fade
+            : (visible ? Style.draw : Style.undraw).delay(delay)
+        withAnimation(animation, completionCriteria: .logicallyComplete) {
+            progress = visible ? 1 : 0
+        } completion: {
+            if !visible { onUndrawn() }
+        }
     }
 }
 
@@ -103,25 +174,4 @@ private struct SquiggleShape: Shape {
     func path(in rect: CGRect) -> Path {
         AreaUnderline.squiggle(in: rect)
     }
-}
-
-/// Shows only the left `fraction` of its content, so animating the fraction
-/// from 0 to 1 looks like the line being drawn from left to right.
-private struct DrawReveal: ViewModifier {
-    let fraction: CGFloat
-
-    func body(content: Content) -> some View {
-        content.mask(alignment: .leading) {
-            Rectangle()
-                // Wider than the band so the round line caps are never clipped.
-                .padding(-AreaUnderline.thickness)
-                .scaleEffect(x: fraction, anchor: .leading)
-        }
-    }
-}
-
-private extension CGRect {
-    /// Identifies an underline by where it is, so one that stays put while
-    /// the drag grows is kept rather than redrawn.
-    var key: String { "\(minX)|\(minY)|\(width)" }
 }
