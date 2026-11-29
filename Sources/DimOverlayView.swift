@@ -76,6 +76,7 @@ struct DimOverlayView: View {
 
             // Option-drag: underline the lines releasing it would select.
             AreaUnderlines(lines: appState.areaPreviewLineRects.map(screenToView),
+                           pageLines: appState.areaPreviewPageLineRects.map(screenToView),
                            color: settings.squiggleColor)
                 .allowsHitTesting(false)
 
