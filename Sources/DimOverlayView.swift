@@ -482,7 +482,8 @@ struct DimOverlayView: View {
     }()
 
     private static func registerFont(named name: String) {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "otf") else {
+        // Not Bundle.module: it crashes in any copy built on another machine.
+        guard let url = ResourceBundle.url(forResource: name, withExtension: "otf") else {
             print("Font \(name) not found in bundle")
             return
         }

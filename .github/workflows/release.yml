@@ -41,6 +41,15 @@ jobs:
           # Always grows along main, so Sparkle sees every release as newer.
           echo "build=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: No Bundle.module
+        # SwiftPM's Bundle.module crashes in any copy built on another machine
+        # (it broke 1.4 and 1.5); use ResourceBundle instead.
+        run: |
+          if grep -rn 'Bundle\.module' Sources --include='*.swift' | grep -v '^[^:]*:[0-9]*: *//'; then
+            echo "::error::Use ResourceBundle, not Bundle.module"
+            exit 1
+          fi
+
       - name: Run tests
         run: swift test
 
