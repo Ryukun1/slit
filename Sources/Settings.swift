@@ -49,6 +49,11 @@ final class AppSettings: ObservableObject {
 
     // Drag-area selection (Option + drag)
     @AppStorage("dragSelectEnabled") var dragSelectEnabled: Bool = true
+    /// Colour of the squiggles under the lines an Option-drag covers.
+    /// A dim grey by default, so it marks the lines without shouting.
+    @AppStorage("squiggleColorR") var squiggleColorR: Double = 0.55
+    @AppStorage("squiggleColorG") var squiggleColorG: Double = 0.55
+    @AppStorage("squiggleColorB") var squiggleColorB: Double = 0.55
 
     /// While ⌘ is held, outline the paragraph a click would select.
     @AppStorage("hoverPreviewEnabled") var hoverPreviewEnabled: Bool = true
@@ -103,6 +108,18 @@ final class AppSettings: ObservableObject {
             highlightColorR = components.redComponent
             highlightColorG = components.greenComponent
             highlightColorB = components.blueComponent
+        }
+    }
+
+    var squiggleColor: Color {
+        Color(red: squiggleColorR, green: squiggleColorG, blue: squiggleColorB)
+    }
+
+    func setSquiggleColor(_ color: Color) {
+        if let components = NSColor(color).usingColorSpace(.sRGB) {
+            squiggleColorR = components.redComponent
+            squiggleColorG = components.greenComponent
+            squiggleColorB = components.blueComponent
         }
     }
 

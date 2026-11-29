@@ -214,6 +214,30 @@ final class Permissions: ObservableObject {
         }
     }
 
+    /// After an update, remove the entries this new build cannot use, so the
+    /// permission window's requests prompt afresh instead of doing nothing.
+    /// Runs once per build and never touches a permission that works.
+    func clearStaleEntriesAfterUpdate(defaults: UserDefaults = .standard) async {
+        refresh()
+        let buildID = StalePermissionReset.currentBuildID()
+        let kinds = StalePermissionReset.kindsToReset(
+            granted: [.screenRecording: screenRecording, .accessibility: accessibility],
+            buildID: buildID,
+            lastResetBuildID: defaults.string(forKey: StalePermissionReset.defaultsKey)
+        )
+        defaults.set(buildID, forKey: StalePermissionReset.defaultsKey)
+        guard !kinds.isEmpty, let bundleID = Bundle.main.bundleIdentifier else { return }
+
+        let services = kinds.map(\.tccService)
+        PermissionsLog.logger.notice("Clearing stale entries: \(services.joined(separator: ", "))")
+        await Task.detached(priority: .userInitiated) {
+            for service in services {
+                Self.resetEntry(service: service, bundleID: bundleID)
+            }
+        }.value
+        refresh()
+    }
+
     /// Runs `tccutil reset <service> <bundleID>` and waits for it, bounded.
     private nonisolated static func resetEntry(service: String, bundleID: String) {
         let process = Process()
