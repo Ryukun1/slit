@@ -8,48 +8,61 @@ struct SettingsView: View {
     @ObservedObject private var updater = Updater.shared
 
     // Palette — mirrors the CSS variables on slit.app
-    private static let bg = Color(red: 0xE / 255.0, green: 0xE / 255.0, blue: 0x10 / 255.0)
-    private static let bgSoft = Color(red: 0x15 / 255.0, green: 0x15 / 255.0, blue: 0x18 / 255.0)
-    private static let ink = Color(red: 0xF2 / 255.0, green: 0xEE / 255.0, blue: 0xE6 / 255.0)
-    private static let inkSoft = Color(red: 0x8A / 255.0, green: 0x86 / 255.0, blue: 0x80 / 255.0)
-    private static let rule = Color(red: 0x23 / 255.0, green: 0x23 / 255.0, blue: 0x27 / 255.0)
-    private static let accent = Color(red: 0xC9 / 255.0, green: 0xA9 / 255.0, blue: 0x73 / 255.0)
+    private static let bg = SlitPalette.bg
+    private static let bgSoft = SlitPalette.bgSoft
+    private static let ink = SlitPalette.ink
+    private static let inkSoft = SlitPalette.inkSoft
+    private static let rule = SlitPalette.rule
+    private static let accent = SlitPalette.accent
+
+    @State private var tab: SettingsTab = .overlay
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Self.bg.ignoresSafeArea()
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, 40)
+                .padding(.top, 28)
 
-            ScrollViewReader { scroller in
+            SettingsTabBar(selection: $tab)
+                .padding(.horizontal, 40)
+                .padding(.bottom, 8)
+
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                        .padding(.horizontal, 40)
-                        .padding(.top, 28)
-                        .padding(.bottom, 40)
-
-                    LazyVStack(alignment: .leading, spacing: 44) {
-                        overlaySection
-                        readingSection
-                        selectionSection
-                        fontsSection
-                        shortcutsSection
-                        updatesSection
-                            .id(Self.updatesAnchor)
-                        aboutSection
-                    }
+                tabContent
                     .padding(.horizontal, 40)
+                    .padding(.top, 24)
                     .padding(.bottom, 48)
-                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .id(tab)
+                    .transition(.opacity)
             }
             .scrollContentBackground(.hidden)
-            // "Check for Updates…" opens Settings here, at the Updates section.
-            .onAppear { scrollToUpdatesIfAsked(scroller) }
-            .onChange(of: updater.focusRequest) { _, _ in scrollToUpdatesIfAsked(scroller) }
-            }
+            .animation(.easeInOut(duration: 0.18), value: tab)
         }
+        // "Check for Updates…" opens Settings on the Updates tab.
+        .onAppear(perform: showUpdatesIfAsked)
+        .onChange(of: updater.focusRequest) { _, _ in showUpdatesIfAsked() }
         .frame(width: 640, height: 680)
         .background(Self.bg)
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder
+    private var tabContent: some View {
+        switch tab {
+        case .overlay: overlaySection
+        case .reading: readingSection
+        case .selection: selectionSection
+        case .font: fontsSection
+        case .shortcuts: shortcutsSection
+        case .updates: updatesSection
+        case .about: aboutSection
+        }
+    }
+
+    private func showUpdatesIfAsked() {
+        guard updater.takeFocusRequest() else { return }
+        tab = .updates
     }
 
     // MARK: - Header
@@ -217,15 +230,6 @@ struct SettingsView: View {
                 shortcutRow("Advance", keys: ["click"])
             }
             shortcutRow("Dismiss", keys: ["esc"])
-        }
-    }
-
-    private static let updatesAnchor = "updates"
-
-    private func scrollToUpdatesIfAsked(_ scroller: ScrollViewProxy) {
-        guard updater.takeFocusRequest() else { return }
-        withAnimation(.easeInOut(duration: 0.3)) {
-            scroller.scrollTo(Self.updatesAnchor, anchor: .top)
         }
     }
 
@@ -557,88 +561,5 @@ struct SettingsView: View {
     private var visibleLinesLabel: String {
         let n = settings.visibleLines
         return n == 1 ? "1 line" : "\(n) lines"
-    }
-}
-
-// MARK: - Segmented toggle matching the web page
-
-private struct SegmentedToggle<Value: Hashable>: View {
-    let options: [(String, Value)]
-    @Binding var selection: Value
-
-    private static var bg: Color { Color(red: 0xE/255.0, green: 0xE/255.0, blue: 0x10/255.0) }
-    private static var bgSoft: Color { Color(red: 0x15/255.0, green: 0x15/255.0, blue: 0x18/255.0) }
-    private static var ink: Color { Color(red: 0xF2/255.0, green: 0xEE/255.0, blue: 0xE6/255.0) }
-    private static var inkSoft: Color { Color(red: 0x8A/255.0, green: 0x86/255.0, blue: 0x80/255.0) }
-    private static var rule: Color { Color(red: 0x23/255.0, green: 0x23/255.0, blue: 0x27/255.0) }
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(options.indices, id: \.self) { i in
-                let opt = options[i]
-                let on = opt.1 == selection
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        selection = opt.1
-                    }
-                } label: {
-                    Text(opt.0)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(on ? Self.bg : Self.inkSoft)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(on ? Self.ink : Color.clear)
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Self.bg)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Self.rule, lineWidth: 1)
-        )
-    }
-}
-
-// MARK: - Slider that matches the web page
-
-private struct SlitSlider: View {
-    let label: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-    let display: String
-
-    private static var ink: Color { Color(red: 0xF2/255.0, green: 0xEE/255.0, blue: 0xE6/255.0) }
-    private static var inkSoft: Color { Color(red: 0x8A/255.0, green: 0x86/255.0, blue: 0x80/255.0) }
-    private static var rule: Color { Color(red: 0x23/255.0, green: 0x23/255.0, blue: 0x27/255.0) }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Self.rule.frame(height: 1)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(label)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Self.ink)
-                    Spacer()
-                    Text(display)
-                        .font(.system(size: 12, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Self.inkSoft)
-                }
-                Slider(value: $value, in: range, step: step)
-                    .tint(Color(red: 0xC9/255.0, green: 0xA9/255.0, blue: 0x73/255.0))
-                    .controlSize(.small)
-            }
-            .padding(.vertical, 14)
-        }
     }
 }

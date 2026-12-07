@@ -22,6 +22,7 @@ enum SlitMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var menuPanel: MenuPanelController?
     private var overlayWindow: OverlayWindow?
     private var settingsWindow: NSWindow?
     private var splashWindow: NSWindow?
@@ -161,50 +162,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.image?.isTemplate = true
         }
 
-        let menu = NSMenu()
-
-        let titleItem = NSMenuItem(title: "Text Reader Helper", action: nil, keyEquivalent: "")
-        titleItem.attributedTitle = NSAttributedString(
-            string: "Text Reader Helper",
-            attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]
+        guard let button = statusItem?.button else { return }
+        menuPanel = MenuPanelController(
+            button: button,
+            actions: MenuPanelActions(
+                openSettings: { [weak self] in self?.openSettings() },
+                openPermissions: { [weak self] in self?.openPermissions() },
+                checkForUpdates: { Updater.shared.showOrCheck() },
+                quit: { NSApp.terminate(nil) }
+            )
         )
-        menu.addItem(titleItem)
-
-        let subtitleItem = NSMenuItem(title: "⌘ Click to start reading", action: nil, keyEquivalent: "")
-        subtitleItem.attributedTitle = NSAttributedString(
-            string: "⌘ + Click to start reading",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11),
-                .foregroundColor: NSColor.secondaryLabelColor
-            ]
-        )
-        menu.addItem(subtitleItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        let settingsItem = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
-        settingsItem.target = self
-        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
-        menu.addItem(settingsItem)
-
-        let permissionsItem = NSMenuItem(
-            title: "Permissions…", action: #selector(openPermissions), keyEquivalent: ""
-        )
-        permissionsItem.target = self
-        permissionsItem.image = NSImage(
-            systemSymbolName: "lock.shield", accessibilityDescription: "Permissions"
-        )
-        menu.addItem(permissionsItem)
-
-        menu.addItem(Updater.shared.makeMenuItem())
-
-        menu.addItem(NSMenuItem.separator())
-
-        let quitItem = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quitItem.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: "Quit")
-        menu.addItem(quitItem)
-
-        statusItem?.menu = menu
     }
 
     private func setupOverlayWindow() {

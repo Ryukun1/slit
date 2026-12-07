@@ -1,18 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Colours shared by Slit's windows — the same values as the settings window
-/// and slit.app.
-enum SlitPalette {
-    static let background = Color(red: 0x0E / 255.0, green: 0x0E / 255.0, blue: 0x10 / 255.0)
-    static let backgroundSoft = Color(red: 0x15 / 255.0, green: 0x15 / 255.0, blue: 0x18 / 255.0)
-    static let ink = Color(red: 0xF2 / 255.0, green: 0xEE / 255.0, blue: 0xE6 / 255.0)
-    static let inkSoft = Color(red: 0x8A / 255.0, green: 0x86 / 255.0, blue: 0x80 / 255.0)
-    static let rule = Color(red: 0x23 / 255.0, green: 0x23 / 255.0, blue: 0x27 / 255.0)
-    static let accent = Color(red: 0xC9 / 255.0, green: 0xA9 / 255.0, blue: 0x73 / 255.0)
-    static let granted = Color(red: 0x7F / 255.0, green: 0xC8 / 255.0, blue: 0x8B / 255.0)
-}
-
 /// Owns the permissions window: shown on first launch when something is
 /// missing, and from the menu at any time.
 @MainActor

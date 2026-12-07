@@ -254,17 +254,29 @@ struct AreaUnderlineTests {
         #expect(b.rect.minY - large == a.rect.minY - small)
     }
 
-    @Test("It never reaches the line below, even when lines are tight")
-    func staysClearOfNextLine() {
-        let next = CGRect(x: 100, y: line.maxY + 2.5, width: 380, height: 18)
-        let band = AreaUnderline.band(under: line, avoiding: [line, next])
+    @Test("Under tightly spaced lines it moves up to clear the next line, at the same size")
+    func tightLinesSameSize() {
+        let next = CGRect(x: 100, y: line.maxY + 5, width: 380, height: 18)
+        let normal = AreaUnderline.band(under: line)
+        let tight = AreaUnderline.band(under: line, avoiding: [line, next])
 
-        #expect(band.rect.minY >= line.maxY)
-        #expect(band.rect.maxY <= next.minY)
-        #expect(band.thickness > 0)
+        #expect(tight.rect.size == normal.rect.size)
+        #expect(tight.thickness == normal.thickness)
+        #expect(tight.rect.minY >= line.maxY)
+        #expect(tight.rect.maxY <= next.minY)
     }
 
-    @Test("A line below in another column does not squeeze it")
+    @Test("Every line of a paragraph gets the same squiggle, however its gap")
+    func uniformAcrossLines() {
+        let lines = [0.0, 22.0, 41.0, 66.0].map { CGRect(x: 100, y: 200 + $0, width: 380, height: 18) }
+        let sizes = Set(lines.map { AreaUnderline.band(under: $0, avoiding: lines).rect.height })
+        let strokes = Set(lines.map { AreaUnderline.band(under: $0, avoiding: lines).thickness })
+
+        #expect(sizes.count == 1)
+        #expect(strokes.count == 1)
+    }
+
+    @Test("A line below in another column does not move it")
     func ignoresOtherColumns() {
         let elsewhere = CGRect(x: 600, y: line.maxY + 1, width: 200, height: 18)
 

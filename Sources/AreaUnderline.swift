@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Where the squiggle under one line sits, how big it is, and its shape.
 ///
-/// The squiggle is the same size under any text, so it reads as one mark
-/// whatever the font. It only shrinks to fit the gap above the next line,
-/// so it never runs over text.
+/// The squiggle is exactly the same size under every line, whatever the font
+/// or the line spacing, so a selection reads as one even mark. Where lines
+/// are tightly spaced it moves up into the gap instead of shrinking, so it
+/// stays clear of the next line.
 enum AreaUnderline {
     /// One line's squiggle: its frame and the stroke drawn in it.
     struct Band: Equatable {
@@ -27,8 +28,6 @@ enum AreaUnderline {
         static let wavelength: CGFloat = 10
         /// Space always left between the squiggle and the line below.
         static let clearance: CGFloat = 1
-        /// The thinnest stroke still worth drawing when squeezed.
-        static let minThickness: CGFloat = 0.6
     }
 
     /// The squiggle's band under `line`, ignoring any neighbours.
@@ -36,35 +35,22 @@ enum AreaUnderline {
         band(under: line).rect
     }
 
-    /// The squiggle under `line`, squeezed if needed so
-    /// it stays above the nearest line below it in `others`.
+    /// The squiggle under `line`, moved up if needed so it stays above the
+    /// nearest line below it in `others`. Its size never changes.
     static func band(under line: CGRect, avoiding others: [CGRect] = []) -> Band {
+        let height = Size.amplitude * 2 + Size.thickness
         var gap = Size.gap
-        var thickness = Size.thickness
-        var amplitude = Size.amplitude
-        let wavelength = Size.wavelength
 
         if let room = room(below: line, among: others) {
-            let needed = gap + thickness + amplitude * 2
-            let usable = max(0, room - Size.clearance)
-            if needed > usable {
-                let factor = usable / needed
-                gap *= factor
-                amplitude *= factor
-                thickness = max(Size.minThickness, thickness * factor)
-                // A stroke this thin can still overflow a gap this small;
-                // flatten the wave rather than touch the next line.
-                amplitude = min(amplitude, max(0, (usable - gap - thickness) / 2))
-            }
+            // Whatever space is left after the squiggle and the clearance
+            // becomes the gap; with none left, it sits right under the text.
+            gap = min(gap, max(0, room - height - Size.clearance))
         }
 
         return Band(
-            rect: CGRect(
-                x: line.minX, y: line.maxY + gap,
-                width: line.width, height: amplitude * 2 + thickness
-            ),
-            thickness: thickness,
-            wavelength: wavelength
+            rect: CGRect(x: line.minX, y: line.maxY + gap, width: line.width, height: height),
+            thickness: Size.thickness,
+            wavelength: Size.wavelength
         )
     }
 

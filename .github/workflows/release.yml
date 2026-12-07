@@ -110,7 +110,7 @@ jobs:
           sha=$(shasum -a 256 dist/slit.dmg | cut -d' ' -f1)
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           ## Updating
-          Already have Slit 1.1 or later? Choose **Check for Updates…** in Slit's menu-bar menu.
+          Already have Slit 1.1 or later? Click Slit's menu-bar icon and choose **Updates** (**Check for Updates…** before 1.6).
           From 1.4 on, Slit is signed with its own certificate, so **Screen Recording** and
           **Accessibility** stay granted across updates. Updating from 1.3 or earlier asks for them
           one last time.
