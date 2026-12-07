@@ -11,4 +11,10 @@ enum SlitPalette {
     static let inkSoft = Color(red: 0x8A / 255.0, green: 0x86 / 255.0, blue: 0x80 / 255.0)
     static let rule = Color(red: 0x23 / 255.0, green: 0x23 / 255.0, blue: 0x27 / 255.0)
     static let accent = Color(red: 0xC9 / 255.0, green: 0xA9 / 255.0, blue: 0x73 / 255.0)
+    /// A permission that is on.
+    static let granted = Color(red: 0x7F / 255.0, green: 0xC8 / 255.0, blue: 0x8B / 255.0)
+
+    // Names the permission screens use.
+    static var background: Color { bg }
+    static var backgroundSoft: Color { bgSoft }
 }
