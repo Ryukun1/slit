@@ -119,6 +119,12 @@ final class Updater: NSObject, ObservableObject, NSMenuItemValidation {
     }
 
     @objc private func menuItemChosen(_ sender: Any?) {
+        showOrCheck()
+    }
+
+    /// What "Check for Updates…" does: show an update that is already
+    /// waiting, otherwise check for one. Either way Settings opens on Updates.
+    func showOrCheck() {
         switch status {
         case .available, .readyToInstall: bringForward()
         default: checkForUpdates()

@@ -45,6 +45,15 @@ enum UpdateStatus: Equatable {
         }
     }
 
+    /// Whether the menu-bar panel should mention it: an update waiting for
+    /// the person or one on its way in. Checks and errors stay in Settings.
+    var showsInPanel: Bool {
+        switch self {
+        case .available, .readyToInstall, .downloading, .preparing, .installing: return true
+        case .idle, .checking, .upToDate, .failed: return false
+        }
+    }
+
     /// Sparkle is in the middle of something the user can only cancel.
     var isWorking: Bool {
         switch self {

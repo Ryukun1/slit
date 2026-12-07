@@ -101,13 +101,14 @@ Turn both on for Slit, then reopen it if macOS asks you to.
 | Next / previous line | **↓** / **↑** |
 | Stop | **esc** |
 
-More options (dim or blur, how many lines stay visible, auto-advance,
-OpenDyslexic, colors) are in Slit's Settings from the menu-bar icon.
+Click Slit's menu-bar icon for a panel with quick switches (dim or blur,
+word by word, auto-advance, OpenDyslexic, drag select, tint) and the dim and
+visible-lines sliders. Everything else is in Settings, split into tabs.
 
 ## Updating
 
-- **Slit 1.1 or later:** click Slit's menu-bar icon and choose **Check for
-  Updates…**. Slit downloads the new version, checks its signature, replaces
+- **Slit 1.6 or later:** click Slit's menu-bar icon and choose **Updates**.
+  In 1.1–1.5, choose **Check for Updates…** from the same icon. Slit downloads the new version, checks its signature, replaces
   itself and restarts. The same button is in Settings → Updates, along with an
   option to check automatically (off by default).
 - **Slit 1.0:** it has no update button. Download the latest DMG and replace
