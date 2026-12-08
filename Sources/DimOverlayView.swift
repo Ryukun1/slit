@@ -477,25 +477,7 @@ struct DimOverlayView: View {
     }
 
     /// Register the bundled OpenDyslexic font once.
-    private static let registerDyslexicFont: Void = {
-        registerFont(named: "OpenDyslexic-Regular")
-    }()
-
-    private static func registerFont(named name: String) {
-        // Not Bundle.module: it crashes in any copy built on another machine.
-        guard let url = ResourceBundle.url(forResource: name, withExtension: "otf") else {
-            print("Font \(name) not found in bundle")
-            return
-        }
-        guard let data = try? Data(contentsOf: url),
-              let provider = CGDataProvider(data: data as CFData),
-              let cgFont = CGFont(provider) else {
-            print("Failed to load font \(name)")
-            return
-        }
-        CTFontManagerRegisterGraphicsFont(cgFont, nil)
-    }
-
+    private static var registerDyslexicFont: Void { DyslexicFont.registerOnce() }
 
     // MARK: - Drag-area selection bubble
 

@@ -37,10 +37,10 @@ private struct SettingsTabButton: View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: tab.symbol)
-                    .font(.system(size: 16, weight: .medium))
+                    .slitFont(16, .medium)
                     .frame(height: 20)
                 Text(tab.title)
-                    .font(.system(size: 10, weight: .semibold))
+                    .slitFont(10, .semibold)
             }
             .foregroundStyle(isSelected ? SlitPalette.accent : (hovering ? SlitPalette.ink : SlitPalette.inkSoft))
             .frame(maxWidth: .infinity)

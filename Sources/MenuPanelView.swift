@@ -8,9 +8,11 @@ struct MenuPanelActions {
     var quit: () -> Void
 }
 
-/// The panel that drops down from Slit's menu-bar icon: quick switches for
-/// the settings people change while reading, the two sliders they reach for
-/// most, and the way to Settings, updates and Quit.
+/// The panel that drops down from Slit's menu-bar icon.
+///
+/// Built from standard macOS pieces (the popover's own translucent
+/// background, a segmented picker, switches, sliders and menu-style rows) so
+/// it sits in the menu bar like a system menu rather than a custom app.
 struct MenuPanelView: View {
     let actions: MenuPanelActions
 
@@ -18,137 +20,100 @@ struct MenuPanelView: View {
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var updater = Updater.shared
 
-    static let width: CGFloat = 340
+    static let width: CGFloat = 280
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             header
-            if !permissions.allGranted { permissionsNotice }
-            if updater.status.showsInPanel { updateNotice }
-            quickSwitches
-            slidersCard
-            footer
+            if !permissions.allGranted {
+                notice("Permissions needed", symbol: "exclamationmark.triangle",
+                       action: "Fix…", perform: actions.openPermissions)
+            }
+            if updater.status.showsInPanel {
+                notice(updater.status.message, symbol: "arrow.down.circle",
+                       action: "View…", perform: actions.checkForUpdates)
+            }
+
+            PanelDivider()
+            overlayControls
+            PanelDivider()
+            switches
+            PanelDivider()
+
+            MenuRow(title: "Settings…", shortcut: "⌘,", perform: actions.openSettings)
+            if updater.isAvailable {
+                MenuRow(title: updater.status.menuTitle, perform: actions.checkForUpdates)
+            }
+            PanelDivider()
+            MenuRow(title: "Quit Slit", shortcut: "⌘Q", perform: actions.quit)
         }
-        .padding(16)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
         .frame(width: Self.width)
-        .background(SlitPalette.bg)
-        .preferredColorScheme(.dark)
-        .animation(.easeInOut(duration: 0.2), value: settings.overlayStyle)
-        .animation(.easeInOut(duration: 0.2), value: permissions.allGranted)
+        .environment(\.dyslexicUI, settings.dyslexicFontEnabled)
     }
 
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: 12) {
-            LogoView(size: 36)
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline) {
                 Text("Slit")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(SlitPalette.ink)
-                Text(permissions.allGranted ? "⌘ + click a paragraph to start reading" : "Needs permissions to work")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(SlitPalette.inkSoft)
+                    .slitFont(13, .semibold)
+                Spacer()
+                Text(Updater.currentVersion)
+                    .slitFont(11)
+                    .foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 0)
-            Text("v\(Updater.currentVersion)")
-                .font(.system(size: 10, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(SlitPalette.inkSoft)
+            Text("⌘-click a paragraph to start reading")
+                .slitFont(11)
+                .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
         .padding(.bottom, 2)
-    }
-
-    // MARK: - Notices
-
-    private var permissionsNotice: some View {
-        notice(
-            symbol: "exclamationmark.triangle.fill", tint: Color(nsColor: .systemOrange),
-            text: "Screen Recording and Accessibility are needed.",
-            button: "Fix", action: actions.openPermissions
-        )
-    }
-
-    private var updateNotice: some View {
-        notice(
-            symbol: "arrow.down.circle.fill", tint: SlitPalette.accent,
-            text: updater.status.message,
-            button: "View", action: actions.checkForUpdates
-        )
+        .accessibilityElement(children: .combine)
     }
 
     private func notice(
-        symbol: String, tint: Color, text: String, button: String, action: @escaping () -> Void
+        _ text: String, symbol: String, action: String, perform: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Image(systemName: symbol)
-                .foregroundStyle(tint)
+                .foregroundStyle(.orange)
             Text(text)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(SlitPalette.ink)
-                .fixedSize(horizontal: false, vertical: true)
+                .slitFont(12)
+                .lineLimit(2)
             Spacer(minLength: 4)
-            Button(button, action: action)
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(SlitPalette.bg)
-                .padding(.horizontal, 10)
-                .frame(height: 22)
-                .background(Capsule().fill(tint))
+            Button(action, action: perform)
+                .buttonStyle(.link)
+                .slitFont(12)
         }
-        .padding(12)
-        .background(card)
-        .transition(.opacity.combined(with: .move(edge: .top)))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 
-    // MARK: - Quick switches
+    // MARK: - Overlay
 
-    private var quickSwitches: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            QuickTile(
-                title: settings.overlayStyle == .dim ? "Dim" : "Blur",
-                symbol: settings.overlayStyle.icon, isOn: true
-            ) {
-                settings.overlayStyle = settings.overlayStyle == .dim ? .blur : .dim
+    private var overlayControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Mode", selection: $settings.overlayStyle) {
+                Text("Dim").tag(OverlayStyle.dim)
+                Text("Blur").tag(OverlayStyle.blur)
             }
-            QuickTile(title: "Word by word", symbol: "text.word.spacing",
-                      isOn: settings.manualWordModeEnabled) {
-                settings.setWordByWord(!settings.manualWordModeEnabled)
-            }
-            QuickTile(title: "Auto-advance", symbol: "timer",
-                      isOn: settings.autoAdvanceEnabled) {
-                settings.setAutoAdvance(!settings.autoAdvanceEnabled)
-            }
-            QuickTile(title: "OpenDyslexic", symbol: "textformat",
-                      isOn: settings.dyslexicFontEnabled) {
-                settings.dyslexicFontEnabled.toggle()
-            }
-            QuickTile(title: "Drag select", symbol: "rectangle.dashed",
-                      isOn: settings.dragSelectEnabled) {
-                settings.dragSelectEnabled.toggle()
-            }
-            QuickTile(title: "Tint", symbol: "paintpalette",
-                      isOn: settings.highlightColorEnabled) {
-                settings.highlightColorEnabled.toggle()
-            }
-        }
-    }
+            .pickerStyle(.segmented)
+            .labelsHidden()
 
-    // MARK: - Sliders
-
-    private var slidersCard: some View {
-        VStack(spacing: 14) {
             switch settings.overlayStyle {
             case .dim:
-                PanelSlider(title: "Dim", value: $settings.dimOpacity, range: 0.1...1.0, step: 0.05,
-                            display: "\(Int(settings.dimOpacity * 100))%")
+                SliderRow(title: "Dim", value: $settings.dimOpacity, range: 0.1...1.0, step: 0.05,
+                          display: "\(Int((settings.dimOpacity * 100).rounded()))%")
             case .blur:
-                PanelSlider(title: "Blur", value: $settings.blurRadius, range: 2...20, step: 1,
-                            display: "\(Int(settings.blurRadius)) px")
+                SliderRow(title: "Blur", value: $settings.blurRadius, range: 2...20, step: 1,
+                          display: "\(Int(settings.blurRadius)) px")
             }
             if !(settings.manualWordModeEnabled && settings.keepReadTextVisible) {
-                PanelSlider(
+                SliderRow(
                     title: "Lines",
                     value: Binding(
                         get: { Double(settings.visibleLines) },
@@ -159,73 +124,40 @@ struct MenuPanelView: View {
                 )
             }
         }
-        .padding(14)
-        .background(card)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
     }
 
-    // MARK: - Footer
+    // MARK: - Switches
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            FooterButton(title: "Settings", symbol: "gearshape", action: actions.openSettings)
-            if updater.isAvailable {
-                FooterButton(title: "Updates", symbol: "arrow.triangle.2.circlepath",
-                             action: actions.checkForUpdates)
-            }
-            FooterButton(title: "Quit", symbol: "power", action: actions.quit)
+    private var switches: some View {
+        VStack(spacing: 0) {
+            SwitchRow(title: "Word by word", isOn: Binding(
+                get: { settings.manualWordModeEnabled },
+                set: { settings.setWordByWord($0) }
+            ))
+            SwitchRow(title: "Auto-advance", isOn: Binding(
+                get: { settings.autoAdvanceEnabled },
+                set: { settings.setAutoAdvance($0) }
+            ))
+            SwitchRow(title: "OpenDyslexic", isOn: $settings.dyslexicFontEnabled)
+            SwitchRow(title: "Option-drag to select", isOn: $settings.dragSelectEnabled)
+            SwitchRow(title: "Highlight tint", isOn: $settings.highlightColorEnabled)
         }
-    }
-
-    private var card: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .fill(SlitPalette.card)
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(SlitPalette.rule, lineWidth: 1))
     }
 }
 
-/// A square switch with an icon and a name, gold when on.
-private struct QuickTile: View {
-    let title: String
-    let symbol: String
-    let isOn: Bool
-    let action: () -> Void
-
-    @State private var hovering = false
-
+/// A thin separator inset like the ones in system menus.
+private struct PanelDivider: View {
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(height: 20)
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(isOn ? SlitPalette.accent : SlitPalette.inkSoft)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isOn ? SlitPalette.accent.opacity(0.14) : (hovering ? SlitPalette.bgSoft : SlitPalette.card))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(isOn ? SlitPalette.accent.opacity(0.35) : SlitPalette.rule, lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeInOut(duration: 0.15), value: isOn)
-        .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "On" : "Off")
+        Divider()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
     }
 }
 
-/// A labelled slider sized for the panel.
-private struct PanelSlider: View {
+/// A label, a slider and its value on one line.
+private struct SliderRow: View {
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -233,48 +165,66 @@ private struct PanelSlider: View {
     let display: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SlitPalette.ink)
-                Spacer()
-                Text(display)
-                    .font(.system(size: 11, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(SlitPalette.inkSoft)
-            }
+        HStack(spacing: 8) {
+            Text(title)
+                .slitFont(12)
+                .frame(width: 38, alignment: .leading)
             Slider(value: $value, in: range, step: step)
-                .tint(SlitPalette.accent)
                 .controlSize(.small)
+                .labelsHidden()
                 .accessibilityLabel(title)
+            Text(display)
+                .slitFont(11)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 38, alignment: .trailing)
         }
     }
 }
 
-/// One of the wide buttons along the bottom of the panel.
-private struct FooterButton: View {
+/// A setting name with a small switch on the right.
+private struct SwitchRow: View {
     let title: String
-    let symbol: String
-    let action: () -> Void
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(title).slitFont(13)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+    }
+}
+
+/// A clickable row that highlights on hover like a menu item.
+private struct MenuRow: View {
+    let title: String
+    var shortcut: String?
+    let perform: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol)
+        Button(action: perform) {
+            HStack {
                 Text(title)
+                    .slitFont(13)
+                Spacer()
+                if let shortcut {
+                    Text(shortcut)
+                        .slitFont(12)
+                        .foregroundStyle(hovering ? Color.white.opacity(0.8) : Color.secondary)
+                }
             }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(SlitPalette.ink)
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
+            .foregroundStyle(hovering ? Color.white : Color.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(hovering ? SlitPalette.bgSoft : SlitPalette.card)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(hovering ? Color.accentColor : Color.clear)
             )
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(SlitPalette.rule, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
