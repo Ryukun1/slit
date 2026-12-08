@@ -61,7 +61,7 @@ final class PermissionGuidePanel {
         // exactly when this one is needed: System Settings is in front.
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: card)
+        panel.contentView = NSHostingView(rootView: SlitTextRoot(card))
 
         self.panel = panel
         self.state = state
@@ -207,19 +207,19 @@ struct PermissionGuideCard: View {
     private var header: some View {
         HStack(spacing: 7) {
             Image(systemName: state.kind.symbolName)
-                .font(.system(size: 13, weight: .semibold))
+                .slitFont(13, .semibold)
                 .foregroundStyle(SlitPalette.accent)
             Text("One more step")
-                .font(.system(size: 13, weight: .bold))
+                .slitFont(13, .bold)
                 .foregroundStyle(SlitPalette.ink)
             Text(state.kind.title)
-                .font(.system(size: 11, weight: .medium))
+                .slitFont(11, .medium)
                 .foregroundStyle(SlitPalette.inkSoft)
                 .lineLimit(1)
             Spacer(minLength: 12)
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 14))
+                    .slitFont(14)
                     .foregroundStyle(SlitPalette.inkSoft)
             }
             .buttonStyle(.plain)
@@ -235,7 +235,7 @@ struct PermissionGuideCard: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(SlitPalette.granted)
                 Text("Permission granted")
-                    .font(.system(size: 12, weight: .semibold))
+                    .slitFont(12, .semibold)
                     .foregroundStyle(SlitPalette.granted)
                 if state.kind.appliesAfterRelaunch {
                     Spacer(minLength: 8)
@@ -248,7 +248,7 @@ struct PermissionGuideCard: View {
                 ProgressView()
                     .controlSize(.small)
                 Text("Waiting for the switch…")
-                    .font(.system(size: 12, weight: .medium))
+                    .slitFont(12, .medium)
                     .foregroundStyle(SlitPalette.inkSoft)
                     .lineLimit(1)
                     .fixedSize()
@@ -263,7 +263,7 @@ struct PermissionGuideCard: View {
     private var staleHint: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(staleText)
-                .font(.system(size: 11, weight: .medium))
+                .slitFont(11, .medium)
                 .foregroundStyle(SlitPalette.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
@@ -298,7 +298,7 @@ struct PermissionGuideCard: View {
                 .background(Circle().fill(SlitPalette.accent))
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 12, weight: .medium))
+                .slitFont(12, .medium)
                 .foregroundStyle(SlitPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -24,7 +24,6 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         popover.contentViewController = host
         popover.behavior = .transient
         popover.animates = true
-        popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
 
         button.target = self

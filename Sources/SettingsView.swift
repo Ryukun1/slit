@@ -44,6 +44,7 @@ struct SettingsView: View {
         .onChange(of: updater.focusRequest) { _, _ in showUpdatesIfAsked() }
         .frame(width: 640, height: 680)
         .background(Self.bg)
+        .environment(\.dyslexicUI, settings.dyslexicFontEnabled)
         .preferredColorScheme(.dark)
     }
 
@@ -73,17 +74,17 @@ struct SettingsView: View {
                 .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Slit")
-                    .font(.system(size: 22, weight: .bold))
+                    .slitFont(22, .bold)
                     .foregroundStyle(Self.ink)
                 Text("Reading focus")
-                    .font(.system(size: 10, weight: .bold))
+                    .slitFont(10, .bold)
                     .tracking(1.2)
                     .textCase(.uppercase)
                     .foregroundStyle(Self.inkSoft)
             }
             Spacer()
             Text("Settings")
-                .font(.system(size: 11, weight: .bold))
+                .slitFont(11, .bold)
                 .tracking(1.2)
                 .textCase(.uppercase)
                 .foregroundStyle(Self.inkSoft)
@@ -252,11 +253,11 @@ struct SettingsView: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Version \(Updater.currentVersion)")
-                        .font(.system(size: 14, weight: .semibold))
+                        .slitFont(14, .semibold)
                         .foregroundStyle(Self.ink)
                     if !updater.status.message.isEmpty {
                         Text(updater.status.message)
-                            .font(.system(size: 12, weight: .medium))
+                            .slitFont(12, .medium)
                             .foregroundStyle(updateMessageColor)
                             .fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
@@ -318,7 +319,7 @@ struct SettingsView: View {
     private func pillButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .bold))
+            .slitFont(12, .bold)
             .foregroundStyle(prominent ? Self.bg : Self.ink)
             .padding(.horizontal, 12)
             .frame(height: 26)
@@ -331,10 +332,10 @@ struct SettingsView: View {
         section(title: "About") {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Slit")
-                    .font(.system(size: 16, weight: .bold))
+                    .slitFont(16, .bold)
                     .foregroundStyle(Self.ink)
                 Text("Version \(Updater.currentVersion)  ·  macOS reading focus tool")
-                    .font(.system(size: 12, weight: .medium))
+                    .slitFont(12, .medium)
                     .foregroundStyle(Self.inkSoft)
             }
             .padding(.vertical, 14)
@@ -381,7 +382,7 @@ struct SettingsView: View {
         HStack(spacing: 10) {
             if let label {
                 Text(label)
-                    .font(.system(size: 12))
+                    .slitFont(12)
                     .foregroundStyle(Self.inkSoft)
                     .padding(.trailing, 4)
             }
@@ -418,7 +419,7 @@ struct SettingsView: View {
     private func section<Content: View>(title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 11, weight: .bold))
+                .slitFont(11, .bold)
                 .tracking(1.2)
                 .textCase(.uppercase)
                 .foregroundStyle(Self.inkSoft)
@@ -436,7 +437,7 @@ struct SettingsView: View {
             Self.rule.frame(height: 1)
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .slitFont(14, .semibold)
                     .foregroundStyle(Self.ink)
                 Spacer()
                 trailing()
@@ -448,7 +449,7 @@ struct SettingsView: View {
     /// A small muted caption line, used to explain a setting's behavior.
     private func captionRow(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
+            .slitFont(12, .medium)
             .foregroundStyle(Self.inkSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 10)
@@ -461,11 +462,11 @@ struct SettingsView: View {
             Self.rule.frame(height: 1)
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .slitFont(14, .semibold)
                     .foregroundStyle(Self.inkSoft.opacity(0.7))
                 Spacer()
                 Text(reason)
-                    .font(.system(size: 12, weight: .medium))
+                    .slitFont(12, .medium)
                     .foregroundStyle(Self.inkSoft)
                     .multilineTextAlignment(.trailing)
             }
@@ -480,7 +481,7 @@ struct SettingsView: View {
             Self.rule.frame(height: 1)
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .slitFont(14, .semibold)
                     .foregroundStyle(Self.ink)
                 Spacer()
                 SegmentedToggle(
@@ -505,13 +506,13 @@ struct SettingsView: View {
             Self.rule.frame(height: 1)
             HStack {
                 Text(label)
-                    .font(.system(size: 14, weight: .semibold))
+                    .slitFont(14, .semibold)
                     .foregroundStyle(Self.ink)
                 Spacer()
                 HStack(spacing: 4) {
                     ForEach(keys.indices, id: \.self) { i in
                         Text(keys[i])
-                            .font(.system(size: 12, weight: .bold))
+                            .slitFont(12, .bold)
                             .foregroundStyle(Self.ink)
                             .padding(.horizontal, 8)
                             .frame(height: 24)

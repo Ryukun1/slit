@@ -23,7 +23,7 @@ struct SegmentedToggle<Value: Hashable>: View {
                     }
                 } label: {
                     Text(opt.0)
-                        .font(.system(size: 12, weight: .bold))
+                        .slitFont(12, .bold)
                         .foregroundStyle(on ? Self.bg : Self.inkSoft)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
@@ -66,11 +66,11 @@ struct SlitSlider: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(label)
-                        .font(.system(size: 14, weight: .semibold))
+                        .slitFont(14, .semibold)
                         .foregroundStyle(Self.ink)
                     Spacer()
                     Text(display)
-                        .font(.system(size: 12, weight: .bold))
+                        .slitFont(12, .bold)
                         .monospacedDigit()
                         .foregroundStyle(Self.inkSoft)
                 }

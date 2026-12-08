@@ -21,10 +21,10 @@ final class PermissionsWindowController {
         }
 
         let host = NSHostingView(
-            rootView: PermissionsView(
+            rootView: SlitTextRoot(PermissionsView(
                 permissions: Permissions.shared,
                 onClose: { [weak self] in self?.window?.close() }
-            )
+            ))
         )
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: host.fittingSize),
@@ -80,7 +80,7 @@ struct PermissionsView: View {
 
             Text("Slit needs two macOS permissions. Each one is explained below, "
                  + "and you can change them at any time in System Settings.")
-                .font(.system(size: 13, weight: .medium))
+                .slitFont(13, .medium)
                 .foregroundStyle(SlitPalette.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 18)
@@ -112,10 +112,10 @@ struct PermissionsView: View {
             LogoView(size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Slit")
-                    .font(.system(size: 20, weight: .bold))
+                    .slitFont(20, .bold)
                     .foregroundStyle(SlitPalette.ink)
                 Text("Permissions")
-                    .font(.system(size: 10, weight: .bold))
+                    .slitFont(10, .bold)
                     .tracking(1.2)
                     .textCase(.uppercase)
                     .foregroundStyle(SlitPalette.inkSoft)
@@ -133,11 +133,11 @@ struct PermissionsView: View {
                 Text(permissions.needsRelaunch
                      ? "All set. Relaunch Slit to start reading."
                      : "All set. Hold ⌘ and click a paragraph to start.")
-                    .font(.system(size: 12, weight: .semibold))
+                    .slitFont(12, .semibold)
                     .foregroundStyle(SlitPalette.ink)
             } else {
                 Text("Slit stays in the menu bar. Open this window again from there.")
-                    .font(.system(size: 12, weight: .medium))
+                    .slitFont(12, .medium)
                     .foregroundStyle(SlitPalette.inkSoft)
             }
             Spacer()
@@ -164,23 +164,23 @@ private struct PermissionRow: View {
             SlitPalette.rule.frame(height: 1)
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: kind.symbolName)
-                    .font(.system(size: 18, weight: .medium))
+                    .slitFont(18, .medium)
                     .foregroundStyle(isGranted ? SlitPalette.granted : SlitPalette.accent)
                     .frame(width: 24)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(kind.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .slitFont(14, .semibold)
                         .foregroundStyle(SlitPalette.ink)
                     Text(kind.reason)
-                        .font(.system(size: 12, weight: .medium))
+                        .slitFont(12, .medium)
                         .foregroundStyle(SlitPalette.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     // Kept in the layout when granted so the window, which is
                     // sized once, never has to change height.
                     Text(kind.withoutIt)
-                        .font(.system(size: 12, weight: .medium))
+                        .slitFont(12, .medium)
                         .foregroundStyle(SlitPalette.inkSoft.opacity(0.75))
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(isGranted ? 0 : 1)
@@ -191,7 +191,7 @@ private struct PermissionRow: View {
 
                 if isGranted {
                     Label("Granted", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                        .slitFont(12, .semibold)
                         .foregroundStyle(SlitPalette.granted)
                 } else {
                     Button("Grant…", action: onGrant)
