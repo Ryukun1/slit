@@ -34,8 +34,8 @@ struct UpdateConfiguration: Equatable {
 /// Slit's "Check for Updates…": finds a newer release, downloads it, checks its
 /// signature, replaces the app and relaunches it, using Sparkle.
 ///
-/// Everything is shown in Settings → Updates rather than in Sparkle's own
-/// windows (see `UpdateUserDriver`). Slit only goes online when the user asks,
+/// Everything is shown in Slit's own menu-bar panel or Settings → Updates
+/// rather than in Sparkle's own windows (see `UpdateUserDriver`). Slit only goes online when the user asks,
 /// unless they turn on automatic checks in Settings (off by default).
 @MainActor
 final class Updater: NSObject, ObservableObject, NSMenuItemValidation {
@@ -80,7 +80,7 @@ final class Updater: NSObject, ObservableObject, NSMenuItemValidation {
         super.init()
 
         driver.onChange = { [weak self] flow in self?.refresh(from: flow) }
-        driver.onNeedsAttention = { [weak self] in self?.bringForward() }
+        driver.onNeedsAttention = { [weak self] in self?.needsAttention() }
         do {
             try updater.start()
         } catch {
@@ -95,8 +95,21 @@ final class Updater: NSObject, ObservableObject, NSMenuItemValidation {
     func checkForUpdates() {
         bringForward()
         guard let updater, !status.isWorking else { return }
+        checkStartedInPlace = false
         updater.checkForUpdates()
     }
+
+    /// Checks without opening Settings: the menu-bar panel and Settings show
+    /// the result where the check was asked for.
+    func checkInPlace() {
+        guard let updater, !status.isWorking else { return }
+        checkStartedInPlace = true
+        updater.checkForUpdates()
+    }
+
+    /// Set by the menu-bar panel while it is open, so an update found then
+    /// shows in the panel rather than opening Settings over it.
+    var panelIsShowing = false
 
     func install() { driver.install() }
     func skipThisVersion() { driver.skipThisVersion() }
@@ -150,6 +163,13 @@ final class Updater: NSObject, ObservableObject, NSMenuItemValidation {
     }
 
     private var pendingFocus = false
+    /// The current check came from the panel or Settings, which show it.
+    private var checkStartedInPlace = false
+
+    private func needsAttention() {
+        guard !panelIsShowing, !checkStartedInPlace else { return }
+        bringForward()
+    }
 
     /// True once after something asked for the Updates section; Settings
     /// calls this when it appears or when `focusRequest` changes.

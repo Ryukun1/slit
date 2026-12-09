@@ -127,8 +127,9 @@ OpenDyslexic available everywhere:
 
 ## Updating
 
-- **Slit 1.6 or later:** click Slit's menu-bar icon and choose **Check for Updates…**.
-  In 1.1–1.5, choose **Check for Updates…** from the same icon. Slit downloads the new version, checks its signature, replaces
+- **Slit 1.7 or later:** click Slit's menu-bar icon and choose **Check for Updates**.
+  The check, download and install all happen right in that panel.
+  In 1.1–1.6, choose **Check for Updates…** from the same icon. Slit downloads the new version, checks its signature, replaces
   itself and restarts. The same button is in Settings → Updates, along with an
   option to check automatically (off by default).
 - **Slit 1.0:** it has no update button. Download the latest DMG and replace

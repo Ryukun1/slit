@@ -1,27 +1,29 @@
 import SwiftUI
 
-/// A row of icon tabs in a rounded tray, for the top of Settings.
+/// A row of icon tabs in a rounded tray, for the top of Settings. The
+/// chosen tab sits on a gold pill that slides across, like the panel's
+/// Dim/Blur switch.
 struct SettingsTabBar: View {
     @Binding var selection: SettingsTab
 
     @Namespace private var highlight
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(SettingsTab.allCases) { tab in
                 SettingsTabButton(
                     tab: tab, isSelected: tab == selection, highlight: highlight
                 ) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        selection = tab
-                    }
+                    selection = tab
                 }
             }
         }
-        .padding(5)
-        .background(RoundedRectangle(cornerRadius: 14).fill(SlitPalette.bgSoft))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(SlitPalette.rule, lineWidth: 1))
-        .padding(.top, 20)
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(PanelColor.group))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(PanelColor.groupBorder, lineWidth: 1)
+        )
     }
 }
 
@@ -35,25 +37,24 @@ private struct SettingsTabButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 Image(systemName: tab.symbol)
-                    .slitFont(16, .medium)
-                    .frame(height: 20)
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(height: 18)
                 Text(tab.title)
                     .slitFont(10, .semibold)
             }
-            .foregroundStyle(isSelected ? SlitPalette.accent : (hovering ? SlitPalette.ink : SlitPalette.inkSoft))
+            .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
+            .padding(.vertical, 8)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(SlitPalette.accent.opacity(0.14))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(SlitPalette.accent.opacity(0.35), lineWidth: 1)
-                        )
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(SlitPalette.accent)
                         .matchedGeometryEffect(id: "tab", in: highlight)
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(PanelColor.hover)
                 }
             }
             .contentShape(Rectangle())
@@ -63,5 +64,10 @@ private struct SettingsTabButton: View {
         .help(tab.title)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var foreground: Color {
+        if isSelected { return SlitPalette.bg }
+        return hovering ? SlitPalette.ink : SlitPalette.inkSoft
     }
 }

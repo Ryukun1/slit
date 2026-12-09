@@ -11,12 +11,12 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         self.button = button
         super.init()
 
-        // Every action closes the panel first, so a window it opens is not
-        // left behind it.
+        // Actions that open a window close the panel first, so the window is
+        // not left behind it. Update checks stay in the panel.
         let closing = MenuPanelActions(
             openSettings: { [weak self] in self?.close(); actions.openSettings() },
             openPermissions: { [weak self] in self?.close(); actions.openPermissions() },
-            checkForUpdates: { [weak self] in self?.close(); actions.checkForUpdates() },
+            checkForUpdates: actions.checkForUpdates,
             quit: actions.quit
         )
         let host = NSHostingController(rootView: MenuPanelView(actions: closing))
@@ -47,6 +47,7 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         button.highlight(true)
+        Updater.shared.panelIsShowing = true
     }
 
     private func close() {
@@ -55,5 +56,6 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         button?.highlight(false)
+        Updater.shared.panelIsShowing = false
     }
 }

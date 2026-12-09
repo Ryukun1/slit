@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             actions: MenuPanelActions(
                 openSettings: { [weak self] in self?.openSettings() },
                 openPermissions: { [weak self] in self?.openPermissions() },
-                checkForUpdates: { Updater.shared.showOrCheck() },
+                checkForUpdates: { Updater.shared.checkInPlace() },
                 quit: { NSApp.terminate(nil) }
             )
         )
