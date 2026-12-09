@@ -151,4 +151,31 @@ public class ReadingTests
         Assert.Null(detecting.PreviewRect);
         Assert.Equal(AppMode.Detecting, detecting.Mode);
     }
+
+    [Fact]
+    public void AClickOnTheOutlinedParagraphOpensThatParagraph()
+    {
+        var block = new TextBlock(MakeLines());
+        var previewing = Reading.ShowPreview(
+            Reading.BeginSelecting(ReadingState.Initial), [block], new PointD(100, CenterY(2)));
+
+        Assert.Same(block, Reading.PreviewedBlock(previewing, new PointD(100, CenterY(4))));
+    }
+
+    [Fact]
+    public void NothingIsPreviewedAwayFromTheTextOrBeforeAPreviewExists()
+    {
+        var block = new TextBlock(MakeLines());
+        var selecting = Reading.BeginSelecting(ReadingState.Initial);
+        var previewing = Reading.ShowPreview(selecting, [block], new PointD(100, CenterY(2)));
+
+        Assert.Null(Reading.PreviewedBlock(selecting, new PointD(100, CenterY(2))));
+        Assert.Null(Reading.PreviewedBlock(previewing, new PointD(2000, 2000)));
+    }
+
+    [Fact]
+    public void AnOpenSessionHasNoPreviewedParagraph()
+    {
+        Assert.Null(Reading.PreviewedBlock(Activated(), new PointD(100, CenterY(2))));
+    }
 }

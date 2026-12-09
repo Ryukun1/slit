@@ -95,11 +95,17 @@ internal sealed class HoverPreview
     /// <summary>Ctrl was released, or the press became a click or a shortcut.</summary>
     public void Cancel()
     {
+        Abandon();
+        _host.ClearPreview();
+    }
+
+    /// <summary>Stop all pending work without touching the screen.</summary>
+    public void Abandon()
+    {
         _isArmed = false;
         _generation++;
         _hasScan = false;
         _scannedWindow = null;
-        _host.ClearPreview();
     }
 
     private async void ScheduleScan(int x, int y, TimeSpan delay)

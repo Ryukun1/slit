@@ -65,6 +65,17 @@ internal static class Program
         var overlay = new OverlayWindow();
         var controller = new SessionController(overlay, detector, settings);
 
+        // Slit draws everything on the overlay. If something else closes it,
+        // quit: left running, Slit would react to Ctrl+click with nothing to
+        // show for it.
+        var isQuitting = false;
+        overlay.Closed += (_, _) =>
+        {
+            if (isQuitting) return;
+            Log.Error("The overlay window was closed from outside; Slit is quitting");
+            app.Shutdown();
+        };
+
         using var hooks = new InputHooks(controller);
         if (!hooks.Start())
         {
@@ -72,7 +83,11 @@ internal static class Program
             return 1;
         }
 
-        using var tray = new TrayIcon(settings, app.Shutdown);
+        using var tray = new TrayIcon(settings, () =>
+        {
+            isQuitting = true;
+            app.Shutdown();
+        });
         Log.Info($"Slit is running; reading text in {detector.Language}");
         return app.Run();
     }

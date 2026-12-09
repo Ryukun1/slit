@@ -17,6 +17,8 @@ internal sealed class SelfTestPage : Window
     private const double PageMargin = 44;
     private const double BodyFontSize = 16;
     private const double BodyLineHeight = 26;
+    /// <summary>How far along a paragraph's first line the test clicks: inside a word.</summary>
+    private const double TargetInset = 140;
 
     public const string FirstParagraph =
         "Reading on a screen is harder than it looks. Lines sit close together, and the eye "
@@ -33,7 +35,8 @@ internal sealed class SelfTestPage : Window
         "Nothing is recorded or stored. The text under the pointer is read on this computer, "
         + "used to place the opening, and then forgotten.";
 
-    private readonly TextBlock _target;
+    private readonly TextBlock _first;
+    private readonly TextBlock _second;
 
     public SelfTestPage()
     {
@@ -50,7 +53,8 @@ internal sealed class SelfTestPage : Window
         Width = PageWidth;
         Height = PageHeight;
 
-        _target = Paragraph(SecondParagraph);
+        _first = Paragraph(FirstParagraph);
+        _second = Paragraph(SecondParagraph);
         var page = new StackPanel { Margin = new Thickness(PageMargin) };
         page.Children.Add(new TextBlock
         {
@@ -61,16 +65,21 @@ internal sealed class SelfTestPage : Window
             Foreground = Brushes.Black,
             Margin = new Thickness(0, 0, 0, 34),
         });
-        page.Children.Add(Paragraph(FirstParagraph));
-        page.Children.Add(_target);
+        page.Children.Add(_first);
+        page.Children.Add(_second);
         page.Children.Add(Paragraph(ThirdParagraph));
         Content = page;
     }
 
+    /// <summary>A screen pixel on the first line of the first paragraph.</summary>
+    public (int X, int Y) FirstParagraphTarget() => TargetOn(_first);
+
     /// <summary>A screen pixel on the first line of the second paragraph.</summary>
-    public (int X, int Y) ClickTarget()
+    public (int X, int Y) SecondParagraphTarget() => TargetOn(_second);
+
+    private static (int X, int Y) TargetOn(TextBlock paragraph)
     {
-        var point = _target.PointToScreen(new Point(140, BodyLineHeight / 2));
+        var point = paragraph.PointToScreen(new Point(TargetInset, BodyLineHeight / 2));
         return ((int)Math.Round(point.X), (int)Math.Round(point.Y));
     }
 

@@ -17,9 +17,13 @@ line you are reading.
 The icon in the notification area has the settings (dimming, visible lines,
 outline, tint) and Quit.
 
+The outline and an open session show up in screen sharing, recordings and
+remote-desktop tools like any other window. Slit leaves its own drawing out
+of the picture only while it is reading the screen.
+
 ## Requirements
 
-- Windows 10 version 2004 or later, or Windows 11.
+- 64-bit Windows 10 version 2004 or later, or Windows 11.
 - To run: the .NET 9 Desktop Runtime. To build: the .NET 9 SDK (9.0.200 or later).
 - A Windows language with "Optical character recognition" installed
   (Settings → Time & language → Language & region). Text is read on the PC;
@@ -42,8 +46,8 @@ src\Slit.App\bin\Debug\net9.0-windows10.0.19041.0\Slit.exe --selftest C:\some\fo
 ```
 
 Opens a page of sample text, runs the real screen capture, text recognition
-and overlay on it, and writes `report.json` plus four pictures of that page to
-the folder. The exit code is 0 when it passed. It photographs only its own
+and overlay on it twice (outline then click, and a click with no pause), and
+writes `report.json` plus four pictures of that page to the folder. The exit code is 0 when it passed. It photographs only its own
 page and installs no keyboard or mouse hooks, but it must run in a desktop
 session: started over SSH it has no screen to read.
 

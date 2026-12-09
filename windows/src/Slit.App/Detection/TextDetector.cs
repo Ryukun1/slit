@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
 using System.Threading.Tasks;
 using Slit.App.Platform;
 using Slit.Core;
@@ -33,13 +34,17 @@ internal sealed class TextDetector
     /// <summary>A window smaller than this either way is not worth reading alone.</summary>
     private const double MinRegionSide = 50;
 
-    /// <summary>
-    /// Text is recognised best at about twice its size on a standard-density
-    /// screen, so low-density captures are enlarged up to that.
-    /// </summary>
-    private const double TargetCaptureScale = 2.0;
-
     private readonly OcrEngine _engine;
+
+    /// <summary>
+    /// Each read holds a full picture of the window, and holding Ctrl while
+    /// moving between windows asks for several in a row. Two lets a click be
+    /// read while a preview's read is still finishing; more would only pile
+    /// pictures up in memory.
+    /// </summary>
+    private const int MaxReadsAtOnce = 2;
+
+    private readonly SemaphoreSlim _reads = new(MaxReadsAtOnce, MaxReadsAtOnce);
 
     private TextDetector(OcrEngine engine)
     {
@@ -98,37 +103,42 @@ internal sealed class TextDetector
     private Task<IReadOnlyList<TextLine>> RecognizeAsync(RectPx region, MonitorContext monitor) =>
         Task.Run<IReadOnlyList<TextLine>>(async () =>
         {
-            var image = ScreenCapture.Region(region, CaptureScale(region, monitor.Scale));
-            if (image is null) return Array.Empty<TextLine>();
-
-            using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(
-                image.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, image.Width, image.Height,
-                BitmapAlphaMode.Ignore);
-            var result = await _engine.RecognizeAsync(bitmap);
-
-            // Image pixels back to screen pixels, then to overlay coordinates.
-            var scaleX = (double)image.Width / region.Width;
-            var scaleY = (double)image.Height / region.Height;
-            RectD ToOverlay(Windows.Foundation.Rect box) => new(
-                (box.X / scaleX + region.Left - monitor.Bounds.Left) / monitor.Scale,
-                (box.Y / scaleY + region.Top - monitor.Bounds.Top) / monitor.Scale,
-                box.Width / scaleX / monitor.Scale,
-                box.Height / scaleY / monitor.Scale);
-
-            return result.Lines
-                .SelectMany(line => OcrLineBuilder.Lines(
-                    line.Words.Select(word => new Core.OcrWord(word.Text, ToOverlay(word.BoundingRect))).ToList()))
-                .ToList();
+            await _reads.WaitAsync();
+            try
+            {
+                return await RecognizeNowAsync(region, monitor);
+            }
+            finally
+            {
+                _reads.Release();
+            }
         });
 
-    /// <summary>
-    /// How much to enlarge a capture: up to <see cref="TargetCaptureScale"/>
-    /// times standard density, and never beyond what the recogniser accepts.
-    /// </summary>
-    private static double CaptureScale(RectPx region, double monitorScale)
+    private async Task<IReadOnlyList<TextLine>> RecognizeNowAsync(RectPx region, MonitorContext monitor)
     {
-        var wanted = Math.Clamp(TargetCaptureScale / monitorScale, 1.0, TargetCaptureScale);
-        var limit = (double)OcrEngine.MaxImageDimension / Math.Max(region.Width, region.Height);
-        return Math.Min(wanted, limit);
+        var scale = CaptureScaling.For(
+            region.Width, region.Height, monitor.Scale,
+            (int)Math.Min(OcrEngine.MaxImageDimension, int.MaxValue));
+        var image = ScreenCapture.Region(region, scale);
+        if (image is null) return Array.Empty<TextLine>();
+
+        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(
+            image.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, image.Width, image.Height,
+            BitmapAlphaMode.Ignore);
+        var result = await _engine.RecognizeAsync(bitmap);
+
+        // Image pixels back to screen pixels, then to overlay coordinates.
+        var scaleX = (double)image.Width / region.Width;
+        var scaleY = (double)image.Height / region.Height;
+        RectD ToOverlay(Windows.Foundation.Rect box) => new(
+            (box.X / scaleX + region.Left - monitor.Bounds.Left) / monitor.Scale,
+            (box.Y / scaleY + region.Top - monitor.Bounds.Top) / monitor.Scale,
+            box.Width / scaleX / monitor.Scale,
+            box.Height / scaleY / monitor.Scale);
+
+        return result.Lines
+            .SelectMany(line => OcrLineBuilder.Lines(
+                line.Words.Select(word => new Core.OcrWord(word.Text, ToOverlay(word.BoundingRect))).ToList()))
+            .ToList();
     }
 }

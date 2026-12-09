@@ -176,13 +176,19 @@ public static class Reading
             ? state
             : state with { PreviewBlocks = [], PreviewRect = null };
 
-    /// <summary>Mirrors what a click does: find the block, take its lines.</summary>
-    private static RectD? PreviewTarget(ReadingState state, PointD pointer)
+    /// <summary>
+    /// The paragraph the preview outlines for a pointer position, which is
+    /// the one a click there opens. Null when nothing is outlined there.
+    /// </summary>
+    public static TextBlock? PreviewedBlock(ReadingState state, PointD pointer)
     {
         if (state.Mode != AppMode.Selecting) return null;
         var block = BlockFinder.FindBlock(pointer, state.PreviewBlocks);
-        return block is null || block.Lines.Count == 0 ? null : block.BoundingRect;
+        return block is null || block.Lines.Count == 0 ? null : block;
     }
+
+    private static RectD? PreviewTarget(ReadingState state, PointD pointer) =>
+        PreviewedBlock(state, pointer)?.BoundingRect;
 
     private static double FollowResumeDistance(IReadOnlyList<TextLine> lines) =>
         Math.Max(MinimumFollowResumeDistance, lines.Average(line => line.Rect.Height));

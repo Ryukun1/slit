@@ -25,23 +25,31 @@ namespace Slit.App.SelfTest;
 /// opens itself, then writes a report and pictures of that page to the folder.
 ///
 /// It checks the parts no unit test can: that this PC's screen can be read,
-/// that the overlay lands on the text, and that Slit does not read its own
-/// overlay back as part of the page. It photographs only its own page, and
-/// installs no keyboard or mouse hooks.
+/// that the overlay lands on the text, that other programs capturing the
+/// screen see the overlay, and that Slit's own reading does not. It
+/// photographs only its own page, and installs no keyboard or mouse hooks.
 /// </summary>
 internal static class SelfTestRunner
 {
     private const string ReportFile = "report.json";
     private const int MinimumLines = 3;
+    /// <summary>Share of a paragraph's words that must be read, and how many extra are tolerated.</summary>
+    private const double WordsRequired = 0.9;
+    private const double WordsAllowed = 1.1;
+    /// <summary>Two lines overlapping by more than this share of their height are on one row.</summary>
+    private const double SameRowOverlap = 0.5;
+    /// <summary>A dimmed spot of the white page is darker than this, and a clear one brighter.</summary>
+    private const int DimmedBelow = 235;
+    private const int ClearAbove = 245;
+    /// <summary>How far inside the panel's left edge the spot is, and its size.</summary>
+    private const double SpotInset = 3;
+    private const double SpotSize = 3;
+
     private static readonly TimeSpan PageSettle = TimeSpan.FromMilliseconds(900);
     private static readonly TimeSpan PreviewWait = TimeSpan.FromMilliseconds(2000);
     private static readonly TimeSpan DetectionTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan AnimationSettle = TimeSpan.FromMilliseconds(1200);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(20);
-    /// <summary>Time for the screen to redraw after the overlay is let into captures.</summary>
-    private static readonly TimeSpan CaptureSettle = TimeSpan.FromMilliseconds(120);
-    /// <summary>Two lines overlapping by more than this share of their height are on one row.</summary>
-    private const double SameRowOverlap = 0.5;
 
     public static int Run(string outputDirectory)
     {
@@ -74,75 +82,18 @@ internal static class SelfTestRunner
             page.Show();
             await Task.Delay(PageSettle);
 
-            var (x, y) = page.ClickTarget();
             var bounds = page.BoundsOnScreen();
+            var (x, y) = page.SecondParagraphTarget();
             var monitor = MonitorContext.FromPoint(x, y);
             report["language"] = detector.Language;
             report["monitorScale"] = monitor.Scale;
             report["monitorPixels"] = $"{monitor.Bounds.Width}x{monitor.Bounds.Height}";
             report["pagePixels"] = $"{bounds.Width}x{bounds.Height}";
 
-            // Ctrl held over the paragraph: its outline should appear.
-            controller.HandleControl(isHeld: true, x, y);
-            await Task.Delay(PreviewWait);
-            report["previewShown"] = controller.State.PreviewRect is not null;
-            await SaveAsync(overlay, bounds, Path.Combine(outputDirectory, "1-preview.png"));
-
-            // The click: text is read and the panel opens on the first line.
-            var timer = Stopwatch.StartNew();
-            controller.HandleLeftDown(x, y);
-            while (controller.State.Mode == AppMode.Detecting && timer.Elapsed < DetectionTimeout)
-            {
-                await Task.Delay(PollInterval);
-            }
-            report["detectionMilliseconds"] = timer.ElapsedMilliseconds;
-            await Task.Delay(AnimationSettle);
-            await SaveAsync(overlay, bounds, Path.Combine(outputDirectory, "2-first-line.png"));
-
-            var opened = controller.State;
-            report["modeAfterClick"] = opened.Mode.ToString();
-            report["lineOnOpen"] = opened.ActiveLineIndex;
-            report["lines"] = opened.Lines.Select(line => line.Text).ToList();
-            report["lineRects"] = opened.Lines
-                .Select(line => string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{line.Rect.X:F1},{line.Rect.Y:F1} {line.Rect.Width:F1}x{line.Rect.Height:F1}"))
-                .ToList();
-
-            // A row read as two pieces means something of Slit's own was in
-            // the capture: the loading bubble sits right on the clicked word.
-            var splitRows = SplitRows(opened.Lines);
-            report["rowsReadInPieces"] = splitRows;
-
-            controller.HandleKeyDown(NativeMethods.VK_DOWN);
-            controller.HandleKeyDown(NativeMethods.VK_DOWN);
-            await Task.Delay(AnimationSettle);
-            report["lineAfterTwoDownArrows"] = controller.State.ActiveLineIndex;
-            await SaveAsync(overlay, bounds, Path.Combine(outputDirectory, "3-third-line.png"));
-
-            // One more line either side of the open one, and the tint.
-            settings.Update(current => current with { VisibleLines = 2, HighlightColorEnabled = true });
-            await Task.Delay(AnimationSettle);
-            await SaveAsync(overlay, bounds, Path.Combine(outputDirectory, "4-wider-opening-tinted.png"));
-
-            controller.HandleKeyDown(NativeMethods.VK_ESCAPE);
-            await Task.Delay(PollInterval);
-            report["modeAfterEscape"] = controller.State.Mode.ToString();
-
-            var expected = Words(SelfTestPage.SecondParagraph);
-            var read = Words(string.Join(' ', opened.Lines.Select(line => line.Text)));
-            var matching = read.Count(expected.Contains);
-            report["wordsExpected"] = expected.Count;
-            report["wordsRead"] = read.Count;
-            report["wordsMatching"] = matching;
-
-            passed = opened.Mode == AppMode.Active
-                && opened.ActiveLineIndex == 0
-                && opened.Lines.Count >= MinimumLines
-                && splitRows == 0
-                && matching >= expected.Count * 0.9
-                && read.Count <= expected.Count * 1.1
-                && controller.State.Mode == AppMode.Idle;
+            var outlinedPassed = await OutlineThenClickAsync(
+                report, outputDirectory, controller, overlay, settings, monitor, bounds, x, y);
+            var quickPassed = await ClickAtOnceAsync(report, controller, page);
+            passed = outlinedPassed && quickPassed;
 
             page.Close();
             overlay.Close();
@@ -158,6 +109,137 @@ internal static class SelfTestRunner
             Path.Combine(outputDirectory, ReportFile),
             JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         return passed ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The unhurried way in: hold Ctrl until the paragraph is outlined, click,
+    /// move down the lines, change the settings, press Escape.
+    /// </summary>
+    private static async Task<bool> OutlineThenClickAsync(
+        Dictionary<string, object?> report, string outputDirectory, SessionController controller,
+        OverlayWindow overlay, SettingsStore settings, MonitorContext monitor, RectPx bounds, int x, int y)
+    {
+        controller.HandleControl(isHeld: true, x, y);
+        await Task.Delay(PreviewWait);
+        var previewShown = controller.State.PreviewRect is not null;
+        report["previewShown"] = previewShown;
+        Save(bounds, Path.Combine(outputDirectory, "1-preview.png"));
+
+        // The click opens the outlined paragraph on its first line, without
+        // reading the screen again.
+        report["openMilliseconds"] = await ClickAndWaitAsync(controller, x, y);
+        await Task.Delay(AnimationSettle);
+        Save(bounds, Path.Combine(outputDirectory, "2-first-line.png"));
+
+        var opened = controller.State;
+        report["modeAfterClick"] = opened.Mode.ToString();
+        report["lineOnOpen"] = opened.ActiveLineIndex;
+        report["lines"] = opened.Lines.Select(line => line.Text).ToList();
+        report["lineRects"] = opened.Lines
+            .Select(line => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{line.Rect.X:F1},{line.Rect.Y:F1} {line.Rect.Width:F1}x{line.Rect.Height:F1}"))
+            .ToList();
+        var readCorrectly = ReadsAs(report, "words", SelfTestPage.SecondParagraph, opened.Lines);
+
+        // Screen sharing and remote-desktop tools must see the dimming;
+        // Slit, while it reads the screen, must not.
+        var capturedCorrectly = false;
+        if (opened.Mode == AppMode.Active)
+        {
+            var spot = DimmedSpot(opened, monitor);
+            var seenByOthers = Brightness(spot);
+            int seenBySlit;
+            using (await overlay.HideFromCaptureAsync())
+            {
+                seenBySlit = Brightness(spot);
+            }
+            report["dimmedSpotSeenByOthers"] = seenByOthers;
+            report["dimmedSpotSeenBySlit"] = seenBySlit;
+            capturedCorrectly = seenByOthers < DimmedBelow && seenBySlit > ClearAbove;
+        }
+
+        controller.HandleKeyDown(NativeMethods.VK_DOWN);
+        controller.HandleKeyDown(NativeMethods.VK_DOWN);
+        await Task.Delay(AnimationSettle);
+        var lineAfterArrows = controller.State.ActiveLineIndex;
+        report["lineAfterTwoDownArrows"] = lineAfterArrows;
+        Save(bounds, Path.Combine(outputDirectory, "3-third-line.png"));
+
+        // One more line either side of the open one, and the tint.
+        settings.Update(current => current with { VisibleLines = 2, HighlightColorEnabled = true });
+        await Task.Delay(AnimationSettle);
+        Save(bounds, Path.Combine(outputDirectory, "4-wider-opening-tinted.png"));
+        settings.Update(_ => new AppSettings());
+
+        controller.HandleKeyDown(NativeMethods.VK_ESCAPE);
+        controller.HandleControl(isHeld: false, x, y);
+        await Task.Delay(PollInterval);
+        report["modeAfterEscape"] = controller.State.Mode.ToString();
+
+        return previewShown
+            && opened.Mode == AppMode.Active
+            && opened.ActiveLineIndex == 0
+            && opened.Lines.Count >= MinimumLines
+            && readCorrectly
+            && capturedCorrectly
+            && lineAfterArrows == 2
+            && controller.State.Mode == AppMode.Idle;
+    }
+
+    /// <summary>
+    /// The quick way in: Ctrl and a click with no pause, so nothing has been
+    /// outlined and the screen is read with the loading bubble already up,
+    /// right on the clicked word.
+    /// </summary>
+    private static async Task<bool> ClickAtOnceAsync(
+        Dictionary<string, object?> report, SessionController controller, SelfTestPage page)
+    {
+        var (x, y) = page.FirstParagraphTarget();
+        controller.HandleControl(isHeld: true, x, y);
+        report["quickClickMilliseconds"] = await ClickAndWaitAsync(controller, x, y);
+
+        var opened = controller.State;
+        report["quickClickMode"] = opened.Mode.ToString();
+        report["quickClickLines"] = opened.Lines.Select(line => line.Text).ToList();
+        var readCorrectly = ReadsAs(report, "quickClickWords", SelfTestPage.FirstParagraph, opened.Lines);
+
+        controller.HandleKeyDown(NativeMethods.VK_ESCAPE);
+        controller.HandleControl(isHeld: false, x, y);
+        await Task.Delay(PollInterval);
+
+        return opened.Mode == AppMode.Active && readCorrectly && controller.State.Mode == AppMode.Idle;
+    }
+
+    /// <returns>How long the click took to open a session, or to give up.</returns>
+    private static async Task<long> ClickAndWaitAsync(SessionController controller, int x, int y)
+    {
+        var timer = Stopwatch.StartNew();
+        controller.HandleLeftDown(x, y);
+        while (controller.State.Mode == AppMode.Detecting && timer.Elapsed < DetectionTimeout)
+        {
+            await Task.Delay(PollInterval);
+        }
+        return timer.ElapsedMilliseconds;
+    }
+
+    /// <summary>
+    /// Whether the lines read are the paragraph on the page: nearly all of its
+    /// words, few others, and no row in two pieces. A row in pieces means
+    /// something of Slit's own, like the loading bubble, was in the capture.
+    /// </summary>
+    private static bool ReadsAs(
+        Dictionary<string, object?> report, string name, string paragraph, IReadOnlyList<TextLine> lines)
+    {
+        var expected = Words(paragraph);
+        var read = Words(string.Join(' ', lines.Select(line => line.Text)));
+        var matching = read.Count(expected.Contains);
+        var rowsInPieces = SplitRows(lines);
+        report[name] = $"{matching} of {expected.Count} read, {read.Count} found, {rowsInPieces} rows in pieces";
+
+        return matching >= expected.Count * WordsRequired
+            && read.Count <= expected.Count * WordsAllowed
+            && rowsInPieces == 0;
     }
 
     private static List<string> Words(string text) =>
@@ -176,25 +258,27 @@ internal static class SelfTestRunner
         });
 
     /// <summary>
-    /// Photograph a region of the screen as a PNG, overlay included. The
-    /// overlay is normally left out of captures, so it is let in for the
-    /// length of the photograph and no longer.
+    /// A few pixels in the left margin of the reading panel: dimmed, clear of
+    /// the text and of the opening.
     /// </summary>
-    private static async Task SaveAsync(OverlayWindow overlay, RectPx region, string path)
+    private static RectPx DimmedSpot(ReadingState state, MonitorContext monitor)
     {
-        overlay.SetExcludedFromCapture(false);
-        try
-        {
-            await Task.Delay(CaptureSettle);
-            Save(region, path);
-        }
-        finally
-        {
-            overlay.SetExcludedFromCapture(true);
-        }
-        await Task.Delay(CaptureSettle);
+        var panel = SlitGeometry.PanelRect(state.OverlayRegion);
+        var spot = monitor.ToScreen(new RectD(panel.X + SpotInset, panel.MidY, SpotSize, SpotSize));
+        return new RectPx(
+            (int)Math.Round(spot.X), (int)Math.Round(spot.Y),
+            (int)Math.Ceiling(spot.Width), (int)Math.Ceiling(spot.Height));
     }
 
+    /// <summary>How bright the first pixel of a region of the screen is, 0 to 255.</summary>
+    private static int Brightness(RectPx region)
+    {
+        var image = ScreenCapture.Region(region)
+            ?? throw new InvalidOperationException("The screen could not be captured.");
+        return (image.Bgra[0] + image.Bgra[1] + image.Bgra[2]) / 3;
+    }
+
+    /// <summary>Photograph a region of the screen, overlay included, as a PNG.</summary>
     private static void Save(RectPx region, string path)
     {
         var image = ScreenCapture.Region(region)

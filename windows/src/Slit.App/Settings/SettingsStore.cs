@@ -7,7 +7,8 @@ namespace Slit.App.Settings;
 
 /// <summary>
 /// The user's settings, kept in %APPDATA%\Slit\settings.json. A file that
-/// cannot be read is left alone and the defaults are used.
+/// cannot be read is not used: the defaults apply, and the file is replaced
+/// the next time a setting changes.
 /// </summary>
 internal sealed class SettingsStore
 {
@@ -63,7 +64,11 @@ internal sealed class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, SettingsJson.Serialize(settings));
+            // Written beside the real file and swapped in, so a crash or a
+            // power cut part-way through cannot leave half a file behind.
+            var draft = path + ".new";
+            File.WriteAllText(draft, SettingsJson.Serialize(settings));
+            File.Move(draft, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
