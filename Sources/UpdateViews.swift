@@ -86,3 +86,107 @@ struct UpdateStatusCard: View {
         }
     }
 }
+
+/// The panel's "Check for Updates" row. While checking, its arrows spin and
+/// the title blurs into "Checking…"; the answer then morphs in (a checkmark
+/// and "You're up to date") and settles back after a few seconds.
+struct UpdateCheckRow: View {
+    @ObservedObject var updater: Updater
+    let perform: () -> Void
+
+    @State private var hovering = false
+    /// Shows "You're up to date" for a moment after a check.
+    @State private var showsAnswer = false
+
+    private static let answerDuration: Duration = .seconds(4)
+
+    private enum Phase: Equatable { case ready, checking, upToDate }
+
+    var body: some View {
+        Button(action: perform) {
+            HStack(spacing: 10) {
+                badge
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .slitFont(13)
+                        .foregroundStyle(SlitPalette.ink)
+                        .id(title)
+                        .transition(.blurReplace)
+                    if let subtitle {
+                        Text(subtitle)
+                            .slitFont(11)
+                            .foregroundStyle(SlitPalette.inkSoft)
+                            .transition(.blurReplace)
+                    }
+                }
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(hovering && phase == .ready ? PanelColor.hover : .clear)
+                    .padding(.horizontal, 4)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(phase == .checking)
+        .onHover { hovering = $0 }
+        .animation(.smooth(duration: 0.4), value: phase)
+        .onChange(of: updater.status) { _, status in
+            if status == .upToDate { showsAnswer = true }
+        }
+        .task(id: showsAnswer) {
+            guard showsAnswer else { return }
+            try? await Task.sleep(for: Self.answerDuration)
+            showsAnswer = false
+        }
+        .accessibilityLabel(subtitle.map { "\(title), \($0)" } ?? title)
+    }
+
+    private var phase: Phase {
+        switch updater.status {
+        case .checking: return .checking
+        case .upToDate where showsAnswer: return .upToDate
+        default: return .ready
+        }
+    }
+
+    private var title: String {
+        switch phase {
+        case .ready: return "Check for Updates"
+        case .checking: return "Checking…"
+        case .upToDate: return "You're up to date"
+        }
+    }
+
+    private var subtitle: String? {
+        phase == .upToDate ? "Slit \(Updater.currentVersion) is the latest" : nil
+    }
+
+    /// The green badge: arrows that spin while checking, then a checkmark.
+    private var badge: some View {
+        TimelineView(.animation(paused: phase != .checking)) { context in
+            Image(systemName: phase == .upToDate ? "checkmark" : "arrow.triangle.2.circlepath")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .contentTransition(.symbolEffect(.replace))
+                .rotationEffect(phase == .checking ? Self.spin(at: context.date) : .zero)
+                .symbolEffect(.bounce, value: phase == .upToDate)
+                .frame(width: 22, height: 22)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(PanelColor.green.gradient)
+                        .shadow(color: PanelColor.green.opacity(phase == .ready ? 0 : 0.55),
+                                radius: phase == .ready ? 0 : 6)
+                )
+        }
+    }
+
+    /// One turn every 0.9 s.
+    private static func spin(at date: Date) -> Angle {
+        let turn = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
+        return .degrees(turn * 360)
+    }
+}

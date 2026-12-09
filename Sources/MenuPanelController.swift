@@ -6,6 +6,9 @@ import SwiftUI
 final class MenuPanelController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private weak var button: NSStatusBarButton?
+    /// Watches clicks in other apps while the panel is open.
+    private var outsideClickMonitor: Any?
+    private var resignObserver: NSObjectProtocol?
 
     init(button: NSStatusBarButton, actions: MenuPanelActions) {
         self.button = button
@@ -48,14 +51,40 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         button.highlight(true)
         Updater.shared.panelIsShowing = true
+        watchForOutsideClicks()
     }
 
     private func close() {
+        guard popover.isShown else { return }
         popover.performClose(nil)
+    }
+
+    /// A transient popover only closes on clicks inside Slit. Clicking
+    /// another app's window, or switching apps, closes it too.
+    private func watchForOutsideClicks() {
+        stopWatchingForOutsideClicks()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in self?.close() }
+        }
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.close() }
+        }
+    }
+
+    private func stopWatchingForOutsideClicks() {
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        resignObserver = nil
     }
 
     func popoverDidClose(_ notification: Notification) {
         button?.highlight(false)
         Updater.shared.panelIsShowing = false
+        stopWatchingForOutsideClicks()
     }
 }
