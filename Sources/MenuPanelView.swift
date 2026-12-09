@@ -111,37 +111,16 @@ struct MenuPanelView: View {
         }
     }
 
+    /// Menu-like rows: no dividers, a soft highlight under the pointer.
     private var actionsGroup: some View {
         PanelRows {
             ActionRow(title: "Settings…", symbol: "gearshape.fill", color: PanelColor.gray,
                       shortcut: "⌘,", perform: actions.openSettings)
             if updater.isAvailable {
-                RowDivider()
-                ActionRow(title: "Check for Updates", symbol: "arrow.triangle.2.circlepath",
-                          color: PanelColor.green, perform: actions.checkForUpdates) {
-                    checkRowDetail
-                }
+                UpdateCheckRow(updater: updater, perform: actions.checkForUpdates)
             }
-            RowDivider()
             ActionRow(title: "Quit Slit", symbol: "power", color: PanelColor.red,
                       shortcut: "⌘Q", perform: actions.quit)
-        }
-    }
-
-    /// A spinner while checking, then the answer, right in the row.
-    @ViewBuilder
-    private var checkRowDetail: some View {
-        switch updater.status {
-        case .checking:
-            ProgressView().controlSize(.mini)
-        case .upToDate:
-            Label("Up to date", systemImage: "checkmark")
-                .labelStyle(.titleAndIcon)
-                .slitFont(11, .medium)
-                .foregroundStyle(PanelColor.green)
-                .transition(.opacity)
-        default:
-            EmptyView()
         }
     }
 }

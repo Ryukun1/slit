@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuPanel: MenuPanelController?
     private var overlayWindow: OverlayWindow?
     private var settingsWindow: NSWindow?
+    /// Whether Settings has had its first fit to its page.
+    private var settingsWindowFitted = false
     private var splashWindow: NSWindow?
     private var eventMonitor: EventMonitor?
     private let appState = AppState()
@@ -198,11 +200,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let settingsView = SettingsView()
+        let settingsView = SettingsView(onHeightChange: { [weak self] height in
+            // After this layout pass, not during it.
+            DispatchQueue.main.async { self?.fitSettingsWindow(toHeight: height) }
+        })
         let hostingView = NSHostingView(rootView: settingsView)
+        // The window's size follows the page, not SwiftUI's own sizing.
+        hostingView.sizingOptions = []
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: SettingsView.width, height: 480),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -215,11 +222,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Use normal window level so it does not always float above other apps
         window.level = .normal
 
+        settingsWindow = window
+        settingsWindowFitted = false
         AppPresence.shared.windowOpened(window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
 
-        settingsWindow = window
+    /// Resizes Settings to `height`, keeping its top edge in place. Animated
+    /// once the window has its first size.
+    private func fitSettingsWindow(toHeight height: CGFloat) {
+        guard let window = settingsWindow else { return }
+        let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
+        let frame = SettingsWindowFit.frame(
+            current: window.frame, contentHeight: height, width: SettingsView.width, screen: screen
+        )
+        guard abs(frame.height - window.frame.height) >= 1 || abs(frame.minY - window.frame.minY) >= 1 else { return }
+        window.setFrame(frame, display: true, animate: settingsWindowFitted && window.isVisible)
+        settingsWindowFitted = true
     }
 
     // MARK: - State handling
