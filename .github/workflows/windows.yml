@@ -1,0 +1,49 @@
+# Builds Slit for Windows on a GitHub-hosted Windows machine, runs the tests
+# and attaches the app to each run as a downloadable artifact.
+#
+# The build is not signed and has no installer yet. It needs the .NET 9
+# Desktop Runtime on the PC that runs it.
+name: Windows
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Test
+        run: dotnet test windows/Slit.slnx -c Release --nologo
+
+      - name: Publish
+        run: >
+          dotnet publish windows/src/Slit.App/Slit.App.csproj -c Release
+          -r win-x64 --self-contained false -o publish --nologo
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slit-windows-x64
+          path: publish
+          if-no-files-found: error

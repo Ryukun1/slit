@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows 10 SDK version in the target gives direct access to the
+         built-in text recognition (Windows.Media.Ocr). -->
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Windows Forms only for the notification-area icon. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Slit</AssemblyName>
+    <RootNamespace>Slit.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\slit.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>Slit</Product>
+    <!-- DPI awareness is declared in app.manifest so it applies before any
+         window exists; the Windows Forms analyzer would rather it were set in
+         code, which is too late for the screen capture. -->
+    <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Slit.Core\Slit.Core.csproj" />
+    <EmbeddedResource Include="Assets\slit.ico" LogicalName="slit.ico" />
+  </ItemGroup>
+
+</Project>

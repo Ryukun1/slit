@@ -1,8 +1,14 @@
 # Build output
 .build/
 .swiftpm/
-Slit.app/
+# The Mac bundle, at the top level only: on a Mac this would otherwise also
+# match windows/src/Slit.App.
+/Slit.app/
 dist/
+
+# Windows build output
+windows/**/bin/
+windows/**/obj/
 
 # macOS
 .DS_Store
