@@ -16,6 +16,9 @@ struct SettingsView: View {
     private static let accent = SlitPalette.accent
 
     @State private var tab: SettingsTab = .overlay
+    @State private var fontInstalled = FontInstaller.isInstalled()
+    @State private var fontError: String?
+    @State private var styleCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -213,6 +216,47 @@ struct SettingsView: View {
                 toggleRow("Full page", binding: $settings.dyslexicFullPageMode)
                     .padding(.leading, Self.childIndent)
             }
+
+            row("Use in other apps") {
+                pillButton(fontInstalled ? "Remove" : "Install", prominent: !fontInstalled) {
+                    toggleFontInstall()
+                }
+            }
+            captionRow(fontError ?? (fontInstalled
+                ? "Installed. Choose OpenDyslexic as the font in Pages, Notes, Word or your editor. Apps that were already open may need reopening."
+                : "Adds OpenDyslexic to your Mac's fonts, so any app can use it."))
+
+            row("Websites") {
+                pillButton(styleCopied ? "Copied" : "Copy Style", prominent: false) {
+                    copyBrowserStyle()
+                }
+            }
+            captionRow("Sets every website in OpenDyslexic. Install the font above, add a style extension such as Stylus to your browser, create a style that applies to all sites, and paste.")
+        }
+    }
+
+    private func toggleFontInstall() {
+        do {
+            if fontInstalled {
+                try FontInstaller.remove()
+            } else {
+                try FontInstaller.install()
+            }
+            fontError = nil
+        } catch {
+            fontError = "Couldn't \(fontInstalled ? "remove" : "install") the font: \(error.localizedDescription)"
+        }
+        fontInstalled = FontInstaller.isInstalled()
+    }
+
+    private func copyBrowserStyle() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(FontInstaller.browserStyle, forType: .string)
+        styleCopied = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            styleCopied = false
         }
     }
 
