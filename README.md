@@ -106,10 +106,30 @@ sliders, and switches for word by word, auto-advance, OpenDyslexic,
 Option-drag and the highlight tint. Everything else is in Settings, split into
 tabs. With OpenDyslexic on, Slit's own windows use it too.
 
+## OpenDyslexic in other apps and websites
+
+macOS doesn't let one app change the fonts of others, but Slit can make
+OpenDyslexic available everywhere:
+
+- **Other apps:** Settings → Font → **Use in other apps → Install** copies the
+  font into `~/Library/Fonts`. Then choose OpenDyslexic in Pages, Notes, Word,
+  your editor and so on. **Remove** takes it out again.
+- **Websites:** install the font first, then add a style extension such as
+  Stylus to your browser, create a style that applies to all sites, and paste
+  this (Settings → Font → **Copy Style** copies it for you):
+
+```css
+/* Slit: every website in OpenDyslexic. Needs the font installed from Slit. */
+*:not(i):not(code):not(pre):not(kbd):not(samp):not(svg):not(svg *):not([class*="icon"]):not([class*="Icon"]):not([class*="material"]):not([class^="fa"]):not([class*=" fa"]):not([class*="glyph"]) {
+    font-family: "OpenDyslexic", sans-serif !important;
+}
+```
+
 ## Updating
 
-- **Slit 1.6 or later:** click Slit's menu-bar icon and choose **Check for Updates…**.
-  In 1.1–1.5, choose **Check for Updates…** from the same icon. Slit downloads the new version, checks its signature, replaces
+- **Slit 1.7 or later:** click Slit's menu-bar icon and choose **Check for Updates**.
+  The check, download and install all happen right in that panel.
+  In 1.1–1.6, choose **Check for Updates…** from the same icon. Slit downloads the new version, checks its signature, replaces
   itself and restarts. The same button is in Settings → Updates, along with an
   option to check automatically (off by default).
 - **Slit 1.0:** it has no update button. Download the latest DMG and replace
