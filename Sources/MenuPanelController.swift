@@ -24,6 +24,8 @@ final class MenuPanelController: NSObject, NSPopoverDelegate {
         popover.contentViewController = host
         popover.behavior = .transient
         popover.animates = true
+        // The panel draws its own dark background; keep the arrow dark too.
+        popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
 
         button.target = self
